@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AppView, BrandSettings, Executive, Lang } from '../data/digiwebStore';
+import { AdminGoogleUser } from './SalesLoginPage';
 
 interface TopBarProps {
   lang: Lang;
@@ -7,6 +8,8 @@ interface TopBarProps {
   activeView: AppView;
   searchQuery: string;
   activeOfficer: Executive;
+  adminUser: AdminGoogleUser | null;
+  isOfficerLoggedIn: boolean;
   pendingCount: number;
   onChangeLang: (lang: Lang) => void;
   onChangeView: (view: AppView) => void;
@@ -20,6 +23,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   activeView,
   searchQuery,
   activeOfficer,
+  adminUser,
+  isOfficerLoggedIn,
   pendingCount,
   onChangeLang,
   onChangeView,
@@ -214,7 +219,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <div className="text-left leading-tight">
                     <span className="text-xs font-bold text-[#0F294A] block">
                       {activeView === 'admin'
-                        ? 'Admin'
+                        ? adminUser?.name?.split(' ')[0] || 'Admin'
                         : isMr
                         ? activeOfficer.nameMr.split(' ')[0]
                         : activeOfficer.nameEn.split(' ')[0]}
@@ -222,11 +227,15 @@ export const TopBar: React.FC<TopBarProps> = ({
                     <span className="text-[10px] text-slate-500 block">
                       {activeView === 'admin'
                         ? isMr
-                          ? 'मुख्य व्यवस्थापक'
+                          ? 'ऑफिसर व्ह्यू पहा'
                           : 'Switch to Officer'
+                        : adminUser
+                        ? isMr
+                          ? 'Admin पहा'
+                          : 'Switch to Admin'
                         : isMr
-                        ? 'Admin पहा'
-                        : 'Switch to Admin'}
+                        ? 'Admin लॉगिन'
+                        : 'Admin Sign-In'}
                     </span>
                   </div>
                 </button>
@@ -236,17 +245,27 @@ export const TopBar: React.FC<TopBarProps> = ({
                   title={isMr ? 'वेबसाईटवर परत जा' : 'Back to Website'}
                   className="w-9 h-9 rounded-lg border border-[#E2E8F0] hover:bg-red-50 hover:text-[#EF4444] text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
                 >
-                  <i className="fa-solid fa-right-from-bracket text-sm" />
+                  <i className="fa-solid fa-house text-sm" />
                 </button>
               </div>
             ) : (
               <div className="hidden lg:flex items-center gap-2">
+                {isOfficerLoggedIn && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeView('officer')}
+                    className="px-3 py-2 text-xs font-semibold text-[#1E74C5] bg-[#EBF4FF] hover:bg-sky-100 border border-[#1E74C5]/25 rounded-lg transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5"
+                  >
+                    <i className="fa-solid fa-user-tie" />
+                    <span className="font-en">{activeOfficer.loginId}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onChangeView('admin')}
                   className="px-3 py-2 text-xs font-semibold text-[#0F294A] bg-[#F6F8FB] hover:bg-slate-200 border border-[#E2E8F0] rounded-lg transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5"
                 >
-                  <i className="fa-solid fa-shield-halved text-[#1E74C5]" />
+                  <i className="fa-brands fa-google text-[#1E74C5]" />
                   <span className="font-en">Admin</span>
                 </button>
                 <button

@@ -9,6 +9,7 @@ export type AppView =
 
 export type Lang = 'mr' | 'en';
 export type TaskStatus = 'Pending' | 'Approved' | 'Rejected';
+export type OfficerApprovalStatus = 'Pending' | 'Approved' | 'Rejected';
 
 export type TaskType =
   | 'नवीन ग्राहक नोंदणी'
@@ -80,6 +81,10 @@ export interface Executive {
   districtEn: string;
   talukaMr: string;
   code: string;
+  loginId: string;
+  passwordHash: string;
+  approvalStatus: OfficerApprovalStatus;
+  registeredAt?: string;
   phone: string;
   email: string;
   payableBalance: number;
@@ -132,6 +137,7 @@ export interface PortalState {
   payouts: PayoutRecord[];
   inquiries: ServiceInquiry[];
   baseExecutiveCount: number;
+  authorizedAdminEmails: string[];
 }
 
 export const TASK_TYPE_EN: Record<TaskType, string> = {
@@ -481,6 +487,73 @@ export const INITIAL_DEMOS: DigitalDemo[] = [
   },
 ];
 
+export const DEFAULT_DEMO_HASHES: Record<string, string> = {
+  'MDW-PUN-101': '7a060b262b7409ec8df15e8f69d0b957bd1fa82b3e91a843564ab7676d308dd5',
+  'MDW-NSK-102': '894bd09dcefe7e17d242edb3d2f773aca0f138a7f42b834f586473550ff4e6af',
+  'MDW-NGP-103': '2fef84baece5c3eff5ee037eabfdfd7c335acf6c9201fb2b645fb96db002b439',
+};
+
+export const DISTRICT_CODES: Record<string, string> = {
+  पुणे: 'PUN',
+  नाशिक: 'NSK',
+  नागपूर: 'NGP',
+  'छत्रपती संभाजीनगर': 'CSN',
+  कोल्हापूर: 'KOP',
+  सातारा: 'STR',
+  सांगली: 'SGL',
+  सोलापूर: 'SOL',
+  अहमदनगर: 'AHM',
+  ठाणे: 'THN',
+  'मुंबई शहर': 'MUM',
+  'मुंबई उपनगर': 'MUB',
+  रायगड: 'RGD',
+  रत्नागिरी: 'RTN',
+  सिंधुदुर्ग: 'SND',
+  जळगाव: 'JLG',
+  धुळे: 'DHL',
+  नंदुरबार: 'NDB',
+  अमरावती: 'AMT',
+  अकोला: 'AKL',
+  बुलढाणा: 'BLD',
+  यवतमाळ: 'YTL',
+  वाशीम: 'WSM',
+  लातूर: 'LTR',
+  नांदेड: 'NND',
+  बीड: 'BED',
+  परभणी: 'PBN',
+  जालना: 'JLN',
+  धाराशिव: 'DRS',
+  हिंगोली: 'HGL',
+  चंद्रपूर: 'CDP',
+  गडचिरोली: 'GDC',
+  गोंदिया: 'GND',
+  भंडारा: 'BND',
+  वर्धा: 'WRD',
+  पालघर: 'PLG',
+};
+
+export function generateOfficerLoginId(districtMr: string, existing: Executive[]): string {
+  const distCode = DISTRICT_CODES[districtMr] || 'MAH';
+  let seq = 101 + existing.length;
+  let candidate = `MDW-${distCode}-${seq}`;
+  const used = new Set(existing.map((e) => e.loginId.toUpperCase()));
+  while (used.has(candidate.toUpperCase())) {
+    seq += 1;
+    candidate = `MDW-${distCode}-${seq}`;
+  }
+  return candidate;
+}
+
+export async function hashOfficerPassword(password: string, loginId: string): Promise<string> {
+  const normalizedId = loginId.trim().toUpperCase();
+  const payload = `${normalizedId}:${password}`;
+  const bytes = new TextEncoder().encode(payload);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 export const INITIAL_EXECUTIVES: Executive[] = [
   {
     id: 'exec_rahul',
@@ -489,7 +562,11 @@ export const INITIAL_EXECUTIVES: Executive[] = [
     districtMr: 'पुणे',
     districtEn: 'Pune',
     talukaMr: 'बारामती',
-    code: 'MH-PUN-01',
+    code: 'MDW-PUN-101',
+    loginId: 'MDW-PUN-101',
+    passwordHash: DEFAULT_DEMO_HASHES['MDW-PUN-101'],
+    approvalStatus: 'Approved',
+    registeredAt: '2026-11-01',
     phone: '+91 98230 11223',
     email: 'rahul.deshmukh@mahadigiweb.in',
     payableBalance: 4500,
@@ -503,7 +580,11 @@ export const INITIAL_EXECUTIVES: Executive[] = [
     districtMr: 'नाशिक',
     districtEn: 'Nashik',
     talukaMr: 'निफाड',
-    code: 'MH-NSK-02',
+    code: 'MDW-NSK-102',
+    loginId: 'MDW-NSK-102',
+    passwordHash: DEFAULT_DEMO_HASHES['MDW-NSK-102'],
+    approvalStatus: 'Approved',
+    registeredAt: '2026-11-03',
     phone: '+91 98230 44556',
     email: 'ganesh.patil@mahadigiweb.in',
     payableBalance: 3200,
@@ -517,7 +598,11 @@ export const INITIAL_EXECUTIVES: Executive[] = [
     districtMr: 'नागपूर',
     districtEn: 'Nagpur',
     talukaMr: 'रामटेक',
-    code: 'MH-NGP-03',
+    code: 'MDW-NGP-103',
+    loginId: 'MDW-NGP-103',
+    passwordHash: DEFAULT_DEMO_HASHES['MDW-NGP-103'],
+    approvalStatus: 'Approved',
+    registeredAt: '2026-11-05',
     phone: '+91 98230 77889',
     email: 'sachin.kamble@mahadigiweb.in',
     payableBalance: 2800,
@@ -670,9 +755,38 @@ export const INITIAL_PORTAL_STATE: PortalState = {
   payouts: INITIAL_PAYOUTS,
   inquiries: [],
   baseExecutiveCount: 345,
+  authorizedAdminEmails: ['mydigiweb111@gmail.com'],
 };
 
 const STORAGE_KEY = 'maha_digiweb_portal_state_v2';
+
+function migrateExecutive(raw: Partial<Executive>, idx: number): Executive {
+  const fallback = INITIAL_EXECUTIVES.find((e) => e.id === raw.id);
+  const loginId = raw.loginId || fallback?.loginId || raw.code || `MDW-MAH-${101 + idx}`;
+  const passwordHash =
+    raw.passwordHash ||
+    fallback?.passwordHash ||
+    DEFAULT_DEMO_HASHES[loginId] ||
+    DEFAULT_DEMO_HASHES['MDW-PUN-101'];
+  return {
+    id: raw.id || `exec_${idx + 1}`,
+    nameMr: raw.nameMr || 'सेल्स ऑफिसर',
+    nameEn: raw.nameEn || raw.nameMr || 'Sales Officer',
+    districtMr: raw.districtMr || 'पुणे',
+    districtEn: raw.districtEn || raw.districtMr || 'Pune',
+    talukaMr: raw.talukaMr || raw.districtMr || 'पुणे',
+    code: raw.code || loginId,
+    loginId,
+    passwordHash,
+    approvalStatus: raw.approvalStatus || 'Approved',
+    registeredAt: raw.registeredAt || '2026-11-01',
+    phone: raw.phone || '',
+    email: raw.email || '',
+    payableBalance: typeof raw.payableBalance === 'number' ? raw.payableBalance : 0,
+    totalSettled: typeof raw.totalSettled === 'number' ? raw.totalSettled : 0,
+    isActive: typeof raw.isActive === 'boolean' ? raw.isActive : true,
+  };
+}
 
 export function loadPortalState(): PortalState {
   try {
@@ -690,13 +804,17 @@ export function loadPortalState(): PortalState {
       demos: Array.isArray(parsed.demos) ? parsed.demos : INITIAL_DEMOS,
       executives:
         Array.isArray(parsed.executives) && parsed.executives.length > 0
-          ? parsed.executives
+          ? parsed.executives.map((ex, i) => migrateExecutive(ex, i))
           : INITIAL_EXECUTIVES,
       workLogs: Array.isArray(parsed.workLogs) ? parsed.workLogs : INITIAL_WORK_LOGS,
       payouts: Array.isArray(parsed.payouts) ? parsed.payouts : INITIAL_PAYOUTS,
       inquiries: Array.isArray(parsed.inquiries) ? parsed.inquiries : [],
       baseExecutiveCount:
         typeof parsed.baseExecutiveCount === 'number' ? parsed.baseExecutiveCount : 345,
+      authorizedAdminEmails:
+        Array.isArray(parsed.authorizedAdminEmails) && parsed.authorizedAdminEmails.length > 0
+          ? parsed.authorizedAdminEmails
+          : ['mydigiweb111@gmail.com'],
     };
   } catch {
     return INITIAL_PORTAL_STATE;

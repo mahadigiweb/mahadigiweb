@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { sendPasswordResetEmail } from 'firebase/auth';
 import {
   AppView,
   BrandSettings,
@@ -13,10 +14,14 @@ import {
   TASK_TYPE_EN,
   WorkLogEntry,
 } from '../data/digiwebStore';
+import { auth } from '../lib/firebase';
+import { AdminGoogleUser } from './SalesLoginPage';
 
 interface AdminViewProps {
   lang: Lang;
   searchQuery: string;
+  adminUser: AdminGoogleUser;
+  authorizedAdminEmails: string[];
   brand: BrandSettings;
   heroSlides: HeroSlide[];
   services: PortalService[];
@@ -41,7 +46,14 @@ interface AdminViewProps {
     talukaMr: string;
     phone: string;
     email: string;
-  }) => void;
+    password: string;
+  }) => Promise<Executive>;
+  onApproveOfficerRegistration: (executiveId: string) => void;
+  onRejectOfficerRegistration: (executiveId: string) => void;
+  onToggleOfficerActive: (executiveId: string) => void;
+  onAdminResetOfficerPassword: (executiveId: string, newPassword: string) => Promise<void>;
+  onUpdateAuthorizedAdminEmails: (emails: string[]) => void;
+  onLogoutAdmin: () => void;
   onResetDemoData: () => void;
   onSwitchView: (view: AppView) => void;
 }
@@ -166,6 +178,8 @@ const ACCENT_OPTIONS = [
 export const AdminView: React.FC<AdminViewProps> = ({
   lang,
   searchQuery,
+  adminUser,
+  authorizedAdminEmails,
   brand,
   heroSlides,
   services,
@@ -184,6 +198,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
   onRejectWork,
   onSettlePayroll,
   onAddExecutive,
+  onApproveOfficerRegistration,
+  onRejectOfficerRegistration,
+  onToggleOfficerActive,
+  onAdminResetOfficerPassword,
+  onUpdateAuthorizedAdminEmails,
+  onLogoutAdmin,
   onResetDemoData,
   onSwitchView,
 }) => {
@@ -261,13 +281,27 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [newTaluka, setNewTaluka] = useState('करवीर');
   const [newPhone, setNewPhone] = useState('');
   const [newEmail, setNewEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('maha@2026');
+
+  // Officer Password Reset Modal by Admin
+  const [resetOfficerTarget, setResetOfficerTarget] = useState<Executive | null>(null);
+  const [resetOfficerPass, setResetOfficerPass] = useState('');
+
+  // Admin Google IDs & Reset State
+  const [newAdminEmailInput, setNewAdminEmailInput] = useState('');
+  const [adminResetBusy, setAdminResetBusy] = useState(false);
 
   const sortedSlides = useMemo(
     () => [...heroSlides].sort((a, b) => a.order - b.order),
     [heroSlides]
   );
 
-  const totalExecutivesCount = baseExecutiveCount + executives.length;
+  const pendingRegistrations = useMemo(
+    () => executives.filter((ex) => ex.approvalStatus === 'Pending'),
+    [executives]
+  );
+
+  const totalExecutivesCount = baseExecutiveCount + executives.filter((ex) => ex.isActive).length;
   const pendingLogs = useMemo(
     () => workLogs.filter((w) => w.status === 'Pending'),
     [workLogs]
@@ -341,25 +375,65 @@ export const AdminView: React.FC<AdminViewProps> = ({
     );
   };
 
-  const handleCreateExec = (e: React.FormEvent) => {
+  const handleCreateExec = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newNameMr.trim() || !newPhone.trim() || !newEmail.trim()) return;
-    onAddExecutive({
+    if (!newNameMr.trim() || !newPhone.trim() || !newEmail.trim() || newPassword.length < 6) {
+      showBanner(
+        isMr ? 'कृपया सर्व माहिती व किमान ६ अक्षरांचा पासवर्ड टाका.' : 'Fill all fields & password (6+ chars).'
+      );
+      return;
+    }
+    const created = await onAddExecutive({
       nameMr: newNameMr.trim(),
       nameEn: newNameMr.trim(),
       districtMr: newDistrict,
       talukaMr: newTaluka.trim() || newDistrict,
       phone: newPhone.trim(),
       email: newEmail.trim().toLowerCase(),
+      password: newPassword,
     });
     setNewNameMr('');
     setNewPhone('');
     setNewEmail('');
+    setNewPassword('maha@2026');
     showBanner(
       isMr
-        ? `नवीन सेल्स एक्झिक्युटिव्ह (${newDistrict}) नियुक्त केले!`
-        : `New Sales Executive appointed for ${newDistrict}!`
+        ? `नवीन सेल्स ऑफिसर नियुक्त केले! Login ID: ${created.loginId}`
+        : `New Sales Officer appointed! Login ID: ${created.loginId}`
     );
+  };
+
+  const handleConfirmOfficerPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetOfficerTarget || resetOfficerPass.length < 6) return;
+    await onAdminResetOfficerPassword(resetOfficerTarget.id, resetOfficerPass);
+    showBanner(
+      isMr
+        ? `${resetOfficerTarget.nameMr} (${resetOfficerTarget.loginId}) यांचा पासवर्ड यशस्वीरित्या रीसेट केला!`
+        : `Password reset for ${resetOfficerTarget.nameEn} (${resetOfficerTarget.loginId})!`
+    );
+    setResetOfficerTarget(null);
+    setResetOfficerPass('');
+  };
+
+  const handleSendAdminResetEmail = async () => {
+    setAdminResetBusy(true);
+    try {
+      await sendPasswordResetEmail(auth, adminUser.email);
+      showBanner(
+        isMr
+          ? `${adminUser.email} वर पासवर्ड रीसेट लिंक पाठवली आहे.`
+          : `Password reset link sent to ${adminUser.email}.`
+      );
+    } catch {
+      showBanner(
+        isMr
+          ? `Google ID (${adminUser.email}) साठी खालील Google Account Recovery लिंक वापरा.`
+          : `Use Google Account Recovery link below for ${adminUser.email}.`
+      );
+    } finally {
+      setAdminResetBusy(false);
+    }
   };
 
   // --- Brand & Slides CMS Handlers ---
@@ -651,7 +725,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   const salesSidebarItems: { id: AdminNavTab; icon: string; mr: string; en: string; badge?: number }[] = [
     { id: 'dashboard', icon: 'fa-solid fa-table-columns', mr: 'डॅशबोर्ड', en: 'Dashboard' },
-    { id: 'executives', icon: 'fa-solid fa-users', mr: 'सेल्स एक्झिक्युटिव्ह', en: 'Executives' },
+    {
+      id: 'executives',
+      icon: 'fa-solid fa-users',
+      mr: 'सेल्स एक्झिक्युटिव्ह',
+      en: 'Executives',
+      badge: pendingRegistrations.length || undefined,
+    },
     {
       id: 'approvals',
       icon: 'fa-solid fa-clipboard-check',
@@ -776,14 +856,24 @@ export const AdminView: React.FC<AdminViewProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onSwitchView('home')}
-            className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-semibold rounded-lg text-[#0F294A] hover:bg-[#F6F8FB] border-t border-[#E2E8F0] pt-3 mt-1 cursor-pointer"
-          >
-            <i className="fa-solid fa-arrow-left w-4 text-center text-[#F26A1B]" />
-            <span>{isMr ? 'वेबसाईटवर परत जा' : 'Back to Website'}</span>
-          </button>
+          <div className="border-t border-[#E2E8F0] pt-3 mt-1 space-y-1">
+            <button
+              type="button"
+              onClick={() => onSwitchView('home')}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-sm font-semibold rounded-lg text-[#0F294A] hover:bg-[#F6F8FB] cursor-pointer"
+            >
+              <i className="fa-solid fa-arrow-left w-4 text-center text-[#F26A1B]" />
+              <span>{isMr ? 'वेबसाईटवर परत जा' : 'Back to Website'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onLogoutAdmin}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-sm font-semibold rounded-lg text-[#EF4444] hover:bg-red-50 cursor-pointer"
+            >
+              <i className="fa-solid fa-right-from-bracket w-4 text-center" />
+              <span>{isMr ? 'Admin लॉगआउट' : 'Admin Logout'}</span>
+            </button>
+          </div>
         </aside>
 
         {/* Main Admin Workspace */}
@@ -794,13 +884,31 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <h1 className="text-2xl sm:text-3xl font-bold text-[#0F294A] font-khand leading-tight">
                 {isMr ? 'Dashboard' : 'Admin Dashboard'}
               </h1>
-              <p className="text-xs text-slate-500">
-                {isMr
-                  ? 'सेल्स टीम काम मंजुरी, पगार ₹० सेटलमेंट आणि वेबसाईट CMS नियंत्रण'
-                  : 'Sales approvals, monthly payroll ₹0 reset, and portal CMS controls'}
+              <p className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                <span>
+                  {isMr
+                    ? 'सेल्स टीम नोंदणी मंजुरी, काम तपासणी, पगार ₹० सेटलमेंट व CMS'
+                    : 'Officer approvals, work reviews, payroll ₹0 reset & CMS'}
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EBF4FF] text-[#1E74C5] font-en font-semibold text-[11px]">
+                  <i className="fa-brands fa-google text-[10px]" />
+                  {adminUser.email}
+                </span>
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              {pendingRegistrations.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('executives')}
+                  className="min-h-[38px] px-3 py-1.5 bg-[#FFF5EE] hover:bg-orange-100 border border-[#F26A1B]/35 text-[#F26A1B] text-xs font-semibold rounded-lg cursor-pointer"
+                >
+                  <i className="fa-solid fa-user-clock mr-1.5" />
+                  {isMr
+                    ? `${pendingRegistrations.length} नवीन नोंदणी मंजुरी बाकी`
+                    : `${pendingRegistrations.length} Pending Officers`}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setActiveTab('branding')}
@@ -2261,124 +2369,304 @@ export const AdminView: React.FC<AdminViewProps> = ({
             </div>
           )}
 
-          {/* TAB: EXECUTIVES */}
+          {/* TAB: EXECUTIVES (Registrations Approval, Active/Inactive Control, Password Reset) */}
           {activeTab === 'executives' && (
-            <div className="grid lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-5 bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs">
-                <h2 className="text-lg font-bold text-[#0F294A] mb-1 font-khand">
-                  {isMr ? 'नवीन सेल्स एक्झिक्युटिव्ह नेमा' : 'Appoint New Executive'}
-                </h2>
-                <p className="text-xs text-slate-500 mb-4">
-                  {isMr ? 'तालुका व जिल्हा प्रतिनिधी जोडा.' : 'Add a Taluka/District officer.'}
-                </p>
-                <form onSubmit={handleCreateExec} className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#0F294A] mb-1">
-                      {isMr ? 'पूर्ण नाव' : 'Full Name'}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={newNameMr}
-                      onChange={(e) => setNewNameMr(e.target.value)}
-                      placeholder={isMr ? 'उदा. अमोल जाधव' : 'e.g. Amol Jadhav'}
-                      className="w-full px-3 py-2 text-sm bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-6">
+              {/* Pending Officer Registrations Approval Queue */}
+              {pendingRegistrations.length > 0 && (
+                <div className="bg-white border-2 border-[#F59E0B]/40 rounded-xl shadow-xs overflow-hidden">
+                  <div className="p-4 sm:p-5 bg-[#FEF3C7]/45 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <label className="block text-xs font-semibold text-[#0F294A] mb-1">
-                        {isMr ? 'जिल्हा' : 'District'}
-                      </label>
-                      <select
-                        value={newDistrict}
-                        onChange={(e) => setNewDistrict(e.target.value)}
-                        className="w-full px-3 py-2 text-sm bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
-                      >
-                        {MAHARASHTRA_DISTRICTS_LIST.map((d) => (
-                          <option key={d} value={d}>
-                            {d}
-                          </option>
-                        ))}
-                      </select>
+                      <h2 className="text-lg font-bold text-[#0F294A] font-khand">
+                        <i className="fa-solid fa-user-clock text-[#F26A1B] mr-2" />
+                        {isMr
+                          ? `नवीन सेल्स ऑफिसर नोंदणी मंजुरी (${pendingRegistrations.length})`
+                          : `Pending Sales Officer Registrations (${pendingRegistrations.length})`}
+                      </h2>
+                      <p className="text-xs text-slate-600">
+                        {isMr
+                          ? 'मंजूर (Approve) केल्यावर संबंधित ऑफिसरचे खाते आपोआप सक्रिय (Active) होईल.'
+                          : 'Approving automatically activates the officer Login ID.'}
+                      </p>
                     </div>
+                  </div>
+                  <div className="divide-y divide-[#E2E8F0]">
+                    {pendingRegistrations.map((ex) => (
+                      <div
+                        key={ex.id}
+                        className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-bold text-[#0F294A]">{ex.nameMr}</p>
+                            <span className="px-2 py-0.5 bg-[#EBF4FF] text-[#1E74C5] text-[11px] font-en font-bold rounded-md">
+                              {ex.loginId}
+                            </span>
+                            <span className="px-2 py-0.5 bg-[#FEF3C7] text-[#b45309] text-[10px] font-bold rounded-full">
+                              Pending
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-600 mt-1">
+                            {ex.talukaMr}, {ex.districtMr} · <span className="font-num">{ex.phone}</span> ·{' '}
+                            <span className="font-en">{ex.email}</span>
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onApproveOfficerRegistration(ex.id);
+                              showBanner(
+                                isMr
+                                  ? `${ex.nameMr} (${ex.loginId}) यांची नोंदणी मंजूर व सक्रिय केली!`
+                                  : `${ex.nameEn} (${ex.loginId}) approved & activated!`
+                              );
+                            }}
+                            className="min-h-[38px] px-3.5 py-1.5 bg-[#22C55E] hover:bg-[#16a34a] text-white text-xs font-semibold rounded-lg cursor-pointer"
+                          >
+                            <i className="fa-solid fa-check mr-1" />
+                            {isMr ? 'मंजूर व सक्रिय करा' : 'Approve & Activate'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onRejectOfficerRegistration(ex.id);
+                              showBanner(isMr ? 'नोंदणी नाकारली गेली.' : 'Registration rejected.');
+                            }}
+                            className="min-h-[38px] px-3.5 py-1.5 bg-[#EF4444] hover:bg-[#dc2626] text-white text-xs font-semibold rounded-lg cursor-pointer"
+                          >
+                            <i className="fa-solid fa-xmark mr-1" />
+                            {isMr ? 'नाकारा' : 'Reject'}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid lg:grid-cols-12 gap-6 items-start">
+                <div className="lg:col-span-5 bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs">
+                  <h2 className="text-lg font-bold text-[#0F294A] mb-1 font-khand">
+                    {isMr ? 'नवीन सेल्स ऑफिसर नेमा' : 'Appoint New Sales Officer'}
+                  </h2>
+                  <p className="text-xs text-slate-500 mb-4">
+                    {isMr
+                      ? 'Login ID ऑटोमॅटिक तयार होईल व पासवर्ड सेट करता येईल.'
+                      : 'Login ID is auto-generated and officer is immediately activated.'}
+                  </p>
+                  <form onSubmit={handleCreateExec} className="space-y-3">
                     <div>
                       <label className="block text-xs font-semibold text-[#0F294A] mb-1">
-                        {isMr ? 'तालुका' : 'Taluka'}
+                        {isMr ? 'पूर्ण नाव' : 'Full Name'}
                       </label>
                       <input
                         type="text"
-                        value={newTaluka}
-                        onChange={(e) => setNewTaluka(e.target.value)}
+                        required
+                        value={newNameMr}
+                        onChange={(e) => setNewNameMr(e.target.value)}
+                        placeholder={isMr ? 'उदा. अमोल जाधव' : 'e.g. Amol Jadhav'}
                         className="w-full px-3 py-2 text-sm bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
                       />
                     </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-[#0F294A] mb-1">
-                        {isMr ? 'मोबाईल' : 'Phone'}
-                      </label>
-                      <input
-                        type="tel"
-                        required
-                        value={newPhone}
-                        onChange={(e) => setNewPhone(e.target.value)}
-                        placeholder="+91 98XXXXXXXX"
-                        className="w-full px-3 py-2 text-sm font-num bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
-                      />
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                          {isMr ? 'जिल्हा' : 'District'}
+                        </label>
+                        <select
+                          value={newDistrict}
+                          onChange={(e) => setNewDistrict(e.target.value)}
+                          className="w-full px-3 py-2 text-sm bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                        >
+                          {MAHARASHTRA_DISTRICTS_LIST.map((d) => (
+                            <option key={d} value={d}>
+                              {d}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                          {isMr ? 'तालुका' : 'Taluka'}
+                        </label>
+                        <input
+                          type="text"
+                          value={newTaluka}
+                          onChange={(e) => setNewTaluka(e.target.value)}
+                          className="w-full px-3 py-2 text-sm bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                          {isMr ? 'मोबाईल' : 'Phone'}
+                        </label>
+                        <input
+                          type="tel"
+                          required
+                          value={newPhone}
+                          onChange={(e) => setNewPhone(e.target.value)}
+                          placeholder="+91 98XXXXXXXX"
+                          className="w-full px-3 py-2 text-sm font-num bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                          {isMr ? 'ईमेल' : 'Email'}
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          value={newEmail}
+                          onChange={(e) => setNewEmail(e.target.value)}
+                          placeholder="officer@mahadigiweb.in"
+                          className="w-full px-3 py-2 text-sm font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                        />
+                      </div>
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#0F294A] mb-1">
-                        {isMr ? 'लॉगिन ईमेल' : 'Login Email'}
+                        {isMr ? 'प्रारंभिक पासवर्ड (किमान ६ अक्षरे)' : 'Initial Password'}
                       </label>
                       <input
-                        type="email"
+                        type="text"
                         required
-                        value={newEmail}
-                        onChange={(e) => setNewEmail(e.target.value)}
-                        placeholder="officer@mahadigiweb.in"
+                        minLength={6}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
                         className="w-full px-3 py-2 text-sm font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
                       />
                     </div>
-                  </div>
-                  <button
-                    type="submit"
-                    className="min-h-[44px] w-full py-2.5 bg-[#0F294A] hover:bg-[#173a66] text-white text-sm font-semibold rounded-lg cursor-pointer"
-                  >
-                    {isMr ? 'एक्झिक्युटिव्ह जोडा' : 'Add Executive'}
-                  </button>
-                </form>
-              </div>
-
-              <div className="lg:col-span-7 bg-white border border-[#E2E8F0] rounded-xl shadow-xs overflow-hidden">
-                <div className="p-4 sm:p-5 border-b border-[#E2E8F0]">
-                  <h2 className="text-lg font-bold text-[#0F294A] font-khand">
-                    {isMr ? 'सक्रिय सेल्स एक्झिक्युटिव्ह यादी' : 'Active Sales Executives'}
-                  </h2>
+                    <button
+                      type="submit"
+                      className="min-h-[44px] w-full py-2.5 bg-[#0F294A] hover:bg-[#173a66] text-white text-sm font-semibold rounded-lg cursor-pointer"
+                    >
+                      {isMr ? 'ऑफिसर नेमा व Login ID तयार करा' : 'Appoint & Generate Login ID'}
+                    </button>
+                  </form>
                 </div>
-                <div className="divide-y divide-[#E2E8F0]">
-                  {executives.map((ex) => (
-                    <div key={ex.id} className="p-4 flex items-center justify-between gap-4">
-                      <div className="min-w-0">
-                        <p className="font-bold text-[#0F294A]">
-                          {isMr ? ex.nameMr : ex.nameEn}{' '}
-                          <span className="text-xs font-num text-[#1E74C5] ml-1">{ex.code}</span>
-                        </p>
-                        <p className="text-xs text-slate-600 truncate">
-                          {ex.talukaMr}, {ex.districtMr} · <span className="font-num">{ex.phone}</span>
-                        </p>
+
+                <div className="lg:col-span-7 bg-white border border-[#E2E8F0] rounded-xl shadow-xs overflow-hidden">
+                  <div className="p-4 sm:p-5 border-b border-[#E2E8F0] flex items-center justify-between">
+                    <h2 className="text-lg font-bold text-[#0F294A] font-khand">
+                      {isMr ? `सेल्स ऑफिसर यादी (${executives.length})` : `Sales Officers (${executives.length})`}
+                    </h2>
+                    <span className="text-xs text-slate-500 font-num">
+                      Active: {executives.filter((e) => e.isActive).length} / {executives.length}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-[#E2E8F0]">
+                    {executives.map((ex) => (
+                      <div key={ex.id} className="p-4 space-y-2.5">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="font-bold text-[#0F294A]">
+                                {isMr ? ex.nameMr : ex.nameEn}
+                              </p>
+                              <span className="text-xs font-en font-bold text-[#1E74C5] bg-[#EBF4FF] px-2 py-0.5 rounded-md">
+                                {ex.loginId}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  ex.approvalStatus === 'Pending'
+                                    ? 'bg-[#FEF3C7] text-[#b45309]'
+                                    : ex.approvalStatus === 'Rejected'
+                                    ? 'bg-red-100 text-[#b91c1c]'
+                                    : ex.isActive
+                                    ? 'bg-[#22C55E]/15 text-[#15803d]'
+                                    : 'bg-slate-200 text-slate-600'
+                                }`}
+                              >
+                                {ex.approvalStatus === 'Pending'
+                                  ? 'Pending'
+                                  : ex.approvalStatus === 'Rejected'
+                                  ? 'Rejected'
+                                  : ex.isActive
+                                  ? isMr
+                                    ? 'सक्रिय (Active)'
+                                    : 'Active'
+                                  : isMr
+                                  ? 'निष्क्रिय (Inactive)'
+                                  : 'Inactive'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-600 truncate mt-0.5">
+                              {ex.talukaMr}, {ex.districtMr} · <span className="font-num">{ex.phone}</span>
+                            </p>
+                          </div>
+                          <div className="text-left sm:text-right font-num shrink-0">
+                            <p className="text-sm font-bold text-[#0F294A]">
+                              ₹{ex.payableBalance.toLocaleString('en-IN')}
+                            </p>
+                            <p className="text-[11px] text-[#22C55E]">
+                              Settled: ₹{ex.totalSettled.toLocaleString('en-IN')}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          {ex.approvalStatus === 'Pending' ? (
+                            <button
+                              type="button"
+                              onClick={() => onApproveOfficerRegistration(ex.id)}
+                              className="px-3 py-1.5 bg-[#22C55E] text-white text-xs font-semibold rounded-lg cursor-pointer"
+                            >
+                              {isMr ? 'मंजूर व सक्रिय करा' : 'Approve & Activate'}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onToggleOfficerActive(ex.id);
+                                showBanner(
+                                  ex.isActive
+                                    ? isMr
+                                      ? `${ex.nameMr} (${ex.loginId}) यांना निष्क्रिय (Inactive) केले.`
+                                      : `${ex.nameEn} deactivated.`
+                                    : isMr
+                                    ? `${ex.nameMr} (${ex.loginId}) यांना सक्रिय (Active) केले.`
+                                    : `${ex.nameEn} activated.`
+                                );
+                              }}
+                              className={`px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer border ${
+                                ex.isActive
+                                  ? 'bg-red-50 hover:bg-red-100 text-[#EF4444] border-red-200'
+                                  : 'bg-[#DCFCE7] hover:bg-green-200 text-[#15803d] border-green-300'
+                              }`}
+                            >
+                              <i
+                                className={`fa-solid ${
+                                  ex.isActive ? 'fa-user-slash' : 'fa-user-check'
+                                } mr-1`}
+                              />
+                              {ex.isActive
+                                ? isMr
+                                  ? 'निष्क्रिय करा (Inactive)'
+                                  : 'Deactivate'
+                                : isMr
+                                ? 'सक्रिय करा (Active)'
+                                : 'Activate'}
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetOfficerTarget(ex);
+                              setResetOfficerPass('');
+                            }}
+                            className="px-3 py-1.5 bg-[#F6F8FB] hover:bg-slate-200 border border-[#E2E8F0] text-[#0F294A] text-xs font-semibold rounded-lg cursor-pointer"
+                          >
+                            <i className="fa-solid fa-key text-[#1E74C5] mr-1" />
+                            {isMr ? 'पासवर्ड रीसेट करा' : 'Reset Password'}
+                          </button>
+                        </div>
                       </div>
-                      <div className="text-right font-num shrink-0">
-                        <p className="text-sm font-bold text-[#0F294A]">
-                          ₹{ex.payableBalance.toLocaleString('en-IN')}
-                        </p>
-                        <p className="text-[11px] text-[#22C55E]">
-                          Settled: ₹{ex.totalSettled.toLocaleString('en-IN')}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -2605,28 +2893,144 @@ export const AdminView: React.FC<AdminViewProps> = ({
             </div>
           )}
 
-          {/* TAB: SETTINGS */}
+          {/* TAB: SETTINGS (Admin Google ID Security, Password Reset, Demo Reset) */}
           {activeTab === 'settings' && (
-            <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs p-5 sm:p-6 max-w-xl">
-              <h2 className="text-lg font-bold text-[#0F294A] mb-2 font-khand">
-                {isMr ? 'पोर्टल सेटिंग्ज व डेमो डेटा रीसेट' : 'Portal Settings & Demo Data Reset'}
-              </h2>
-              <p className="text-sm text-slate-600 mb-5">
-                {isMr
-                  ? 'सर्व नोंदी, लोगो, स्लाइड्स, सेवा, पॅकेजेस आणि HTML डेमो तुमच्या ब्राउझरमध्ये सुरक्षित जतन राहतात. प्रारंभिक स्थिती परत आणण्यासाठी खालील बटण वापरा.'
-                  : 'All portal CMS edits, work logs, and settlements save automatically. Reset anytime to restore defaults.'}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  onResetDemoData();
-                  showBanner(isMr ? 'डेमो डेटा पुन्हा प्रारंभिक स्थितीत सेट केला आहे!' : 'Demo data reset!');
-                }}
-                className="min-h-[44px] px-4 py-2.5 bg-[#0F294A] hover:bg-[#173a66] text-white text-xs sm:text-sm font-semibold rounded-lg cursor-pointer"
-              >
-                <i className="fa-solid fa-rotate-left mr-2" />
-                {isMr ? 'प्रारंभिक डेमो डेटा रीसेट करा' : 'Reset Initial Demo Data'}
-              </button>
+            <div className="grid lg:grid-cols-2 gap-6 items-start">
+              {/* Admin Google Security & Password Reset */}
+              <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs p-5 sm:p-6 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-bold text-[#0F294A] font-khand">
+                      <i className="fa-brands fa-google text-[#F26A1B] mr-2" />
+                      {isMr ? 'Admin Google ID व पासवर्ड रीसेट' : 'Admin Google ID & Password Reset'}
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      {isMr
+                        ? 'सध्या लॉगिन असलेला Google ID व अधिकृत Admin यादी'
+                        : 'Current signed-in Admin Google account & authorized list'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onLogoutAdmin}
+                    className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-[#EF4444] text-xs font-semibold rounded-lg cursor-pointer"
+                  >
+                    <i className="fa-solid fa-right-from-bracket mr-1" />
+                    {isMr ? 'लॉगआउट' : 'Sign Out'}
+                  </button>
+                </div>
+
+                <div className="bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg p-3.5 text-xs space-y-1">
+                  <p className="text-slate-500">{isMr ? 'सक्रिय Google Admin:' : 'Signed-in Admin:'}</p>
+                  <p className="font-bold text-[#0F294A] text-sm">{adminUser.name}</p>
+                  <p className="font-en font-semibold text-[#1E74C5]">{adminUser.email}</p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={adminResetBusy}
+                    onClick={handleSendAdminResetEmail}
+                    className="px-4 py-2 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-xs font-semibold rounded-lg cursor-pointer"
+                  >
+                    <i className="fa-solid fa-key mr-1.5" />
+                    {adminResetBusy
+                      ? isMr
+                        ? 'पाठवत आहे...'
+                        : 'Sending...'
+                      : isMr
+                      ? 'Admin पासवर्ड रीसेट लिंक पाठवा'
+                      : 'Send Password Reset Email'}
+                  </button>
+                  <a
+                    href="https://accounts.google.com/signin/recovery"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-2 bg-[#F6F8FB] border border-[#E2E8F0] hover:bg-slate-200 text-[#0F294A] text-xs font-semibold rounded-lg inline-flex items-center gap-1.5"
+                  >
+                    <i className="fa-solid fa-arrow-up-right-from-square text-[#F26A1B]" />
+                    <span>{isMr ? 'Google Account Recovery' : 'Google Account Recovery'}</span>
+                  </a>
+                </div>
+
+                <div className="border-t border-[#E2E8F0] pt-4 space-y-2.5">
+                  <p className="text-xs font-bold text-[#0F294A]">
+                    {isMr ? 'अधिकृत Admin Google IDs' : 'Authorized Admin Google Emails'}
+                  </p>
+                  <div className="space-y-1.5">
+                    {authorizedAdminEmails.map((em) => (
+                      <div
+                        key={em}
+                        className="flex items-center justify-between px-3 py-2 bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg text-xs"
+                      >
+                        <span className="font-en font-semibold text-[#0F294A]">{em}</span>
+                        {authorizedAdminEmails.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateAuthorizedAdminEmails(
+                                authorizedAdminEmails.filter((item) => item !== em)
+                              )
+                            }
+                            className="text-[#EF4444] hover:underline font-semibold cursor-pointer"
+                          >
+                            {isMr ? 'काढा' : 'Remove'}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="email"
+                      value={newAdminEmailInput}
+                      onChange={(e) => setNewAdminEmailInput(e.target.value)}
+                      placeholder="second-admin@gmail.com"
+                      className="flex-1 px-3 py-2 text-xs font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const clean = newAdminEmailInput.trim().toLowerCase();
+                        if (!clean || !clean.includes('@')) return;
+                        if (!authorizedAdminEmails.includes(clean)) {
+                          onUpdateAuthorizedAdminEmails([...authorizedAdminEmails, clean]);
+                          setNewAdminEmailInput('');
+                          showBanner(
+                            isMr ? `${clean} Admin यादीत जोडला!` : `${clean} added to Admins!`
+                          );
+                        }
+                      }}
+                      className="px-3.5 py-2 bg-[#0F294A] text-white text-xs font-semibold rounded-lg cursor-pointer"
+                    >
+                      + {isMr ? 'जोडा' : 'Add'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Demo Reset */}
+              <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs p-5 sm:p-6">
+                <h2 className="text-lg font-bold text-[#0F294A] mb-2 font-khand">
+                  {isMr ? 'पोर्टल सेटिंग्ज व डेमो डेटा रीसेट' : 'Portal Settings & Demo Data Reset'}
+                </h2>
+                <p className="text-sm text-slate-600 mb-5">
+                  {isMr
+                    ? 'सर्व नोंदी, लोगो, स्लाइड्स, सेवा, पॅकेजेस आणि HTML डेमो तुमच्या ब्राउझरमध्ये सुरक्षित जतन राहतात. प्रारंभिक स्थिती परत आणण्यासाठी खालील बटण वापरा.'
+                    : 'All portal CMS edits, work logs, and settlements save automatically. Reset anytime to restore defaults.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetDemoData();
+                    showBanner(isMr ? 'डेमो डेटा पुन्हा प्रारंभिक स्थितीत सेट केला आहे!' : 'Demo data reset!');
+                  }}
+                  className="min-h-[44px] px-4 py-2.5 bg-[#0F294A] hover:bg-[#173a66] text-white text-xs sm:text-sm font-semibold rounded-lg cursor-pointer"
+                >
+                  <i className="fa-solid fa-rotate-left mr-2" />
+                  {isMr ? 'प्रारंभिक डेमो डेटा रीसेट करा' : 'Reset Initial Demo Data'}
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -2740,6 +3144,52 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   className="px-4 py-2 text-xs font-semibold bg-[#16749F] hover:bg-[#115c7e] text-white rounded-lg cursor-pointer"
                 >
                   {isMr ? 'पगार जमा करा आणि ₹० करा' : 'Confirm & Reset to ₹0'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Reset Officer Password Modal */}
+      {resetOfficerTarget && (
+        <div className="fixed inset-0 z-50 bg-[#0F294A]/60 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xl max-w-md w-full p-6">
+            <h3 className="text-lg font-bold text-[#0F294A] mb-1 font-khand">
+              {isMr ? 'सेल्स ऑफिसर पासवर्ड रीसेट करा' : 'Reset Sales Officer Password'}
+            </h3>
+            <p className="text-xs text-slate-500 mb-4">
+              {resetOfficerTarget.nameMr} ·{' '}
+              <span className="font-en font-bold text-[#1E74C5]">{resetOfficerTarget.loginId}</span>
+            </p>
+            <form onSubmit={handleConfirmOfficerPasswordReset} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                  {isMr ? 'नवीन पासवर्ड (किमान ६ अक्षरे)' : 'New Password (min 6 chars)'}
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={6}
+                  value={resetOfficerPass}
+                  onChange={(e) => setResetOfficerPass(e.target.value)}
+                  placeholder="maha@2026"
+                  className="w-full px-3 py-2 text-sm font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setResetOfficerTarget(null)}
+                  className="px-4 py-2 text-xs font-semibold bg-slate-100 text-slate-700 rounded-lg cursor-pointer"
+                >
+                  {isMr ? 'रद्द करा' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-semibold bg-[#0F294A] text-white rounded-lg cursor-pointer"
+                >
+                  {isMr ? 'नवीन पासवर्ड सेट करा' : 'Save New Password'}
                 </button>
               </div>
             </form>

@@ -16,6 +16,7 @@ interface SalesOfficerViewProps {
   searchQuery: string;
   executives: Executive[];
   activeOfficer: Executive;
+  isAdminViewing?: boolean;
   workLogs: WorkLogEntry[];
   payouts: PayoutRecord[];
   onSelectOfficer: (executiveId: string) => void;
@@ -28,10 +29,16 @@ interface SalesOfficerViewProps {
     amount: number;
     proofNote: string;
   }) => void;
+  onChangeOwnPassword: (
+    executiveId: string,
+    currentPassword: string,
+    newPassword: string
+  ) => Promise<{ ok: boolean; message: string }>;
+  onLogoutOfficer: () => void;
   onSwitchView: (view: AppView) => void;
 }
 
-type OfficerNavTab = 'dashboard' | 'submit' | 'worklog' | 'salary';
+type OfficerNavTab = 'dashboard' | 'submit' | 'worklog' | 'salary' | 'security';
 
 function toMarathiDigits(input: string | number): string {
   const map: Record<string, string> = {
@@ -54,10 +61,13 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
   searchQuery,
   executives,
   activeOfficer,
+  isAdminViewing = false,
   workLogs,
   payouts,
   onSelectOfficer,
   onSubmitWork,
+  onChangeOwnPassword,
+  onLogoutOfficer,
   onSwitchView,
 }) => {
   const isMr = lang === 'mr';
@@ -72,6 +82,13 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
   const [amount, setAmount] = useState('2000');
   const [proofNote, setProofNote] = useState('');
   const [submitBanner, setSubmitBanner] = useState('');
+
+  // Password Change States
+  const [currPass, setCurrPass] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [confirmNewPass, setConfirmNewPass] = useState('');
+  const [passMsg, setPassMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [passBusy, setPassBusy] = useState(false);
 
   const officerLogs = useMemo(
     () => workLogs.filter((w) => w.executiveId === activeOfficer.id),
@@ -159,11 +176,43 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
     );
   };
 
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPassMsg(null);
+    if (newPass.length < 6) {
+      setPassMsg({
+        ok: false,
+        text: isMr ? 'नवीन पासवर्ड किमान ६ अक्षरांचा असावा.' : 'Password must be at least 6 characters.',
+      });
+      return;
+    }
+    if (newPass !== confirmNewPass) {
+      setPassMsg({
+        ok: false,
+        text: isMr ? 'नवीन पासवर्ड आणि पुष्टी जुळत नाहीत.' : 'New passwords do not match.',
+      });
+      return;
+    }
+    setPassBusy(true);
+    try {
+      const res = await onChangeOwnPassword(activeOfficer.id, currPass, newPass);
+      setPassMsg({ ok: res.ok, text: res.message });
+      if (res.ok) {
+        setCurrPass('');
+        setNewPass('');
+        setConfirmNewPass('');
+      }
+    } finally {
+      setPassBusy(false);
+    }
+  };
+
   const sidebarItems: { id: OfficerNavTab; icon: string; mr: string; en: string }[] = [
     { id: 'dashboard', icon: 'fa-solid fa-table-columns', mr: 'माझा डॅशबोर्ड', en: 'My Dashboard' },
     { id: 'submit', icon: 'fa-solid fa-plus-circle', mr: 'नवीन काम नोंदवा', en: 'Submit Work' },
     { id: 'worklog', icon: 'fa-solid fa-list-check', mr: 'माझी कामाची नोंद', en: 'My Work Log' },
     { id: 'salary', icon: 'fa-solid fa-wallet', mr: 'माझा पगार व हिशेब', en: 'My Salary & Payouts' },
+    { id: 'security', icon: 'fa-solid fa-key', mr: 'पासवर्ड बदला / रीसेट', en: 'Change Password' },
   ];
 
   return (
@@ -204,8 +253,22 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
             </h2>
             <p className="text-xs text-slate-500">
               {isMr ? activeOfficer.districtMr : activeOfficer.districtEn} ·{' '}
-              <span className="font-en">{activeOfficer.code}</span>
+              <span className="font-en font-semibold text-[#0F294A]">{activeOfficer.loginId}</span>
             </p>
+            <span
+              className={`mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                activeOfficer.isActive
+                  ? 'bg-[#22C55E]/15 text-[#15803d]'
+                  : 'bg-[#EF4444]/15 text-[#b91c1c]'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  activeOfficer.isActive ? 'bg-[#22C55E]' : 'bg-[#EF4444]'
+                }`}
+              />
+              {activeOfficer.isActive ? (isMr ? 'सक्रिय (Active)' : 'Active') : isMr ? 'निष्क्रिय (Inactive)' : 'Inactive'}
+            </span>
           </div>
 
           <div className="space-y-1">
@@ -229,14 +292,24 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => onSwitchView('home')}
-            className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-semibold rounded-lg text-[#0F294A] hover:bg-[#F6F8FB] border-t border-[#E2E8F0] pt-3 mt-3 cursor-pointer"
-          >
-            <i className="fa-solid fa-arrow-left w-4 text-center text-[#F26A1B]" />
-            <span>{isMr ? 'वेबसाईटवर परत जा' : 'Back to Website'}</span>
-          </button>
+          <div className="border-t border-[#E2E8F0] pt-3 mt-3 space-y-1">
+            <button
+              type="button"
+              onClick={() => onSwitchView('home')}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-sm font-semibold rounded-lg text-[#0F294A] hover:bg-[#F6F8FB] cursor-pointer"
+            >
+              <i className="fa-solid fa-arrow-left w-4 text-center text-[#F26A1B]" />
+              <span>{isMr ? 'वेबसाईटवर परत जा' : 'Back to Website'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onLogoutOfficer}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-sm font-semibold rounded-lg text-[#EF4444] hover:bg-red-50 cursor-pointer"
+            >
+              <i className="fa-solid fa-right-from-bracket w-4 text-center" />
+              <span>{isMr ? 'लॉगआउट करा' : 'Sign Out'}</span>
+            </button>
+          </div>
         </aside>
 
         {/* Main Workspace */}
@@ -254,26 +327,44 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <label className="text-xs font-semibold text-slate-500 whitespace-nowrap">
-                {isMr ? 'ऑफिसर:' : 'Officer:'}
-              </label>
-              <select
-                value={activeOfficer.id}
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  onSelectOfficer(nextId);
-                  const found = executives.find((ex) => ex.id === nextId);
-                  if (found) setDistrict(found.districtMr);
-                }}
-                className="px-3 py-2 text-xs sm:text-sm font-semibold bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg text-[#0F294A] max-w-full"
-              >
-                {executives.map((ex) => (
-                  <option key={ex.id} value={ex.id}>
-                    {isMr ? `${ex.nameMr} — ${ex.districtMr}` : `${ex.nameEn} — ${ex.districtEn}`}
-                  </option>
-                ))}
-              </select>
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              {isAdminViewing ? (
+                <>
+                  <label className="text-xs font-semibold text-slate-500 whitespace-nowrap">
+                    {isMr ? 'ऑफिसर:' : 'Officer:'}
+                  </label>
+                  <select
+                    value={activeOfficer.id}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      onSelectOfficer(nextId);
+                      const found = executives.find((ex) => ex.id === nextId);
+                      if (found) setDistrict(found.districtMr);
+                    }}
+                    className="px-3 py-2 text-xs sm:text-sm font-semibold bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg text-[#0F294A] max-w-full"
+                  >
+                    {executives.map((ex) => (
+                      <option key={ex.id} value={ex.id}>
+                        {isMr ? `${ex.nameMr} (${ex.loginId})` : `${ex.nameEn} (${ex.loginId})`}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <span className="px-3 py-1.5 bg-[#EBF4FF] text-[#0F294A] border border-[#1E74C5]/25 rounded-lg text-xs font-en font-bold">
+                    ID: {activeOfficer.loginId}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onLogoutOfficer}
+                    className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-[#EF4444] text-xs font-semibold rounded-lg cursor-pointer"
+                  >
+                    <i className="fa-solid fa-right-from-bracket mr-1" />
+                    {isMr ? 'लॉगआउट' : 'Logout'}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -673,6 +764,88 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
                   </div>
                 </>
               )}
+            </div>
+          )}
+
+          {/* Change / Reset Password Tab */}
+          {activeTab === 'security' && (
+            <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs p-5 sm:p-6 max-w-lg">
+              <h2 className="text-lg font-bold text-[#0F294A] font-khand mb-1">
+                <i className="fa-solid fa-key text-[#F26A1B] mr-2" />
+                {isMr ? 'माझा पासवर्ड बदला / रीसेट करा' : 'Change / Reset My Password'}
+              </h2>
+              <p className="text-xs text-slate-500 mb-4">
+                {isMr
+                  ? `तुमचा Login ID: ${activeOfficer.loginId} · नवीन पासवर्ड किमान ६ अक्षरांचा ठेवा.`
+                  : `Login ID: ${activeOfficer.loginId} · New password must be at least 6 characters.`}
+              </p>
+
+              <form onSubmit={handlePasswordSubmit} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                    {isMr ? 'सध्याचा पासवर्ड' : 'Current Password'}
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={currPass}
+                    onChange={(e) => setCurrPass(e.target.value)}
+                    className="w-full px-3 py-2 text-sm font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                    {isMr ? 'नवीन पासवर्ड' : 'New Password'}
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={newPass}
+                    onChange={(e) => setNewPass(e.target.value)}
+                    className="w-full px-3 py-2 text-sm font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                    {isMr ? 'नवीन पासवर्ड पुष्टी करा' : 'Confirm New Password'}
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={confirmNewPass}
+                    onChange={(e) => setConfirmNewPass(e.target.value)}
+                    className="w-full px-3 py-2 text-sm font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                  />
+                </div>
+
+                {passMsg && (
+                  <p
+                    className={`text-xs rounded-lg p-2.5 border ${
+                      passMsg.ok
+                        ? 'bg-[#22C55E]/10 border-[#22C55E]/30 text-[#15803d]'
+                        : 'bg-red-50 border-red-200 text-[#EF4444]'
+                    }`}
+                  >
+                    {passMsg.text}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={passBusy}
+                  className="min-h-[44px] px-5 py-2.5 bg-[#0F294A] hover:bg-[#173a66] text-white text-xs sm:text-sm font-semibold rounded-lg cursor-pointer"
+                >
+                  {passBusy
+                    ? isMr
+                      ? 'जतन होत आहे...'
+                      : 'Updating...'
+                    : isMr
+                    ? 'पासवर्ड अपडेट करा'
+                    : 'Update Password'}
+                </button>
+              </form>
             </div>
           )}
         </div>

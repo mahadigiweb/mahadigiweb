@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { AdminView } from './components/AdminView';
 import { DemosPage } from './components/DemosPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomePage } from './components/HomePage';
 import { BookServiceModal } from './components/PortalModals';
 import { PricingPage } from './components/PricingPage';
-import { SalesLoginPage } from './components/SalesLoginPage';
+import { AdminGoogleUser, SalesLoginPage } from './components/SalesLoginPage';
 import { SalesOfficerView } from './components/SalesOfficerView';
 import { ServicesPage } from './components/ServicesPage';
 import { TopBar } from './components/TopBar';
@@ -14,6 +15,8 @@ import {
   BrandSettings,
   DigitalDemo,
   Executive,
+  generateOfficerLoginId,
+  hashOfficerPassword,
   HeroSlide,
   INITIAL_PORTAL_STATE,
   Lang,
@@ -26,6 +29,7 @@ import {
   TaskType,
   WorkLogEntry,
 } from './data/digiwebStore';
+import { auth } from './lib/firebase';
 
 function DigiwebPortalApp() {
   const [lang, setLang] = useState<Lang>('mr');
@@ -35,6 +39,10 @@ function DigiwebPortalApp() {
   const [activeOfficerId, setActiveOfficerId] = useState<string>(
     () => loadPortalState().executives[0]?.id || 'exec_rahul'
   );
+  const [loggedInOfficerId, setLoggedInOfficerId] = useState<string | null>(null);
+  const [adminUser, setAdminUser] = useState<AdminGoogleUser | null>(null);
+  const [loginDefaultTab, setLoginDefaultTab] = useState<'officer' | 'admin'>('officer');
+  const [authNotice, setAuthNotice] = useState('');
 
   // Booking Modal
   const [bookModalOpen, setBookModalOpen] = useState(false);
@@ -44,10 +52,74 @@ function DigiwebPortalApp() {
     savePortalState(state);
   }, [state]);
 
+  // Listen to Firebase Google Auth session for Admin access
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      if (fbUser && fbUser.email) {
+        const lower = fbUser.email.toLowerCase();
+        const allowed = state.authorizedAdminEmails.map((em) => em.toLowerCase());
+        if (allowed.includes(lower)) {
+          setAdminUser({
+            email: lower,
+            name: fbUser.displayName || 'Portal Admin',
+            photoURL: fbUser.photoURL || undefined,
+          });
+          return;
+        }
+      }
+      setAdminUser(null);
+    });
+    return () => unsub();
+  }, [state.authorizedAdminEmails]);
+
+  // Automatically sign out an officer if Admin marks their account Inactive
+  useEffect(() => {
+    if (!loggedInOfficerId) return;
+    const current = state.executives.find((ex) => ex.id === loggedInOfficerId);
+    if (!current || !current.isActive || current.approvalStatus !== 'Approved') {
+      setLoggedInOfficerId(null);
+      if (activeView === 'officer' && !adminUser) {
+        setLoginDefaultTab('officer');
+        setAuthNotice(
+          lang === 'mr'
+            ? 'तुमचे सेल्स ऑफिसर खाते निष्क्रिय केले गेले आहे. Admin शी संपर्क साधा.'
+            : 'Your officer account is currently Inactive.'
+        );
+        setActiveView('sales-login');
+      }
+    }
+  }, [state.executives, loggedInOfficerId, activeView, adminUser, lang]);
+
   const activeOfficer =
-    state.executives.find((ex) => ex.id === activeOfficerId) || state.executives[0];
+    state.executives.find((ex) => ex.id === (loggedInOfficerId || activeOfficerId)) ||
+    state.executives[0];
 
   const switchView = (view: AppView) => {
+    if (view === 'admin' && !adminUser) {
+      setLoginDefaultTab('admin');
+      setAuthNotice(
+        lang === 'mr'
+          ? 'Admin डॅशबोर्डवर जाण्यासाठी अधिकृत Google ID ने लॉगिन करणे आवश्यक आहे.'
+          : 'Please sign in with an authorized Google ID to open Admin Dashboard.'
+      );
+      setActiveView('sales-login');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (view === 'officer' && !loggedInOfficerId && !adminUser) {
+      setLoginDefaultTab('officer');
+      setAuthNotice(
+        lang === 'mr'
+          ? 'सेल्स ऑफिसर डॅशबोर्डसाठी तुमच्या Login ID व पासवर्डने लॉगिन करा.'
+          : 'Please sign in with your Officer Login ID and password.'
+      );
+      setActiveView('sales-login');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    setAuthNotice('');
     setActiveView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -172,14 +244,17 @@ function DigiwebPortalApp() {
     });
   };
 
-  const handleAddExecutive = (execData: {
+  const handleAddExecutive = async (execData: {
     nameMr: string;
     nameEn: string;
     districtMr: string;
     talukaMr: string;
     phone: string;
     email: string;
-  }) => {
+    password: string;
+  }): Promise<Executive> => {
+    const loginId = generateOfficerLoginId(execData.districtMr, state.executives);
+    const passwordHash = await hashOfficerPassword(execData.password, loginId);
     const newExec: Executive = {
       id: `exec_${Date.now()}`,
       nameMr: execData.nameMr,
@@ -187,7 +262,11 @@ function DigiwebPortalApp() {
       districtMr: execData.districtMr,
       districtEn: execData.districtMr,
       talukaMr: execData.talukaMr,
-      code: `MH-${Math.floor(100 + Math.random() * 899)}`,
+      code: loginId,
+      loginId,
+      passwordHash,
+      approvalStatus: 'Approved',
+      registeredAt: new Date().toISOString().slice(0, 10),
       phone: execData.phone,
       email: execData.email,
       payableBalance: 0,
@@ -199,6 +278,183 @@ function DigiwebPortalApp() {
       ...prev,
       executives: [newExec, ...prev.executives],
     }));
+    return newExec;
+  };
+
+  const handleRegisterOfficer = async (data: {
+    nameMr: string;
+    districtMr: string;
+    talukaMr: string;
+    phone: string;
+    email: string;
+    password: string;
+  }): Promise<Executive> => {
+    const loginId = generateOfficerLoginId(data.districtMr, state.executives);
+    const passwordHash = await hashOfficerPassword(data.password, loginId);
+    const newExec: Executive = {
+      id: `exec_${Date.now()}`,
+      nameMr: data.nameMr,
+      nameEn: data.nameMr,
+      districtMr: data.districtMr,
+      districtEn: data.districtMr,
+      talukaMr: data.talukaMr,
+      code: loginId,
+      loginId,
+      passwordHash,
+      approvalStatus: 'Pending',
+      registeredAt: new Date().toISOString().slice(0, 10),
+      phone: data.phone,
+      email: data.email,
+      payableBalance: 0,
+      totalSettled: 0,
+      isActive: false,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      executives: [newExec, ...prev.executives],
+    }));
+    return newExec;
+  };
+
+  const handleResetOfficerPassword = async (
+    loginIdOrEmail: string,
+    phone: string,
+    newPassword: string
+  ): Promise<{ ok: boolean; message: string }> => {
+    const needle = loginIdOrEmail.trim().toLowerCase();
+    const matched = state.executives.find(
+      (ex) =>
+        ex.loginId.toLowerCase() === needle ||
+        ex.email.toLowerCase() === needle ||
+        ex.code.toLowerCase() === needle
+    );
+
+    if (!matched) {
+      return {
+        ok: false,
+        message:
+          lang === 'mr'
+            ? 'या Login ID किंवा ईमेलचा सेल्स ऑफिसर सापडला नाही.'
+            : 'No Sales Officer found with that Login ID or email.',
+      };
+    }
+
+    const inputDigits = phone.replace(/\D/g, '').slice(-10);
+    const storedDigits = matched.phone.replace(/\D/g, '').slice(-10);
+    if (!inputDigits || inputDigits !== storedDigits) {
+      return {
+        ok: false,
+        message:
+          lang === 'mr'
+            ? 'नोंदणीकृत मोबाईल नंबर जुळत नाही. कृपया तपासा.'
+            : 'Registered mobile number does not match.',
+      };
+    }
+
+    const newHash = await hashOfficerPassword(newPassword, matched.loginId);
+    setState((prev) => ({
+      ...prev,
+      executives: prev.executives.map((ex) =>
+        ex.id === matched.id ? { ...ex, passwordHash: newHash } : ex
+      ),
+    }));
+
+    return {
+      ok: true,
+      message:
+        lang === 'mr'
+          ? `${matched.loginId} साठी नवीन पासवर्ड जतन केला आहे! आता लॉगिन करा.`
+          : `Password updated for ${matched.loginId}! Sign in now.`,
+    };
+  };
+
+  const handleChangeOwnPassword = async (
+    executiveId: string,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<{ ok: boolean; message: string }> => {
+    const target = state.executives.find((ex) => ex.id === executiveId);
+    if (!target) {
+      return { ok: false, message: 'Account not found.' };
+    }
+    const currHash = await hashOfficerPassword(currentPassword, target.loginId);
+    if (currHash !== target.passwordHash) {
+      return {
+        ok: false,
+        message: lang === 'mr' ? 'सध्याचा पासवर्ड चुकीचा आहे.' : 'Current password is incorrect.',
+      };
+    }
+    const nextHash = await hashOfficerPassword(newPassword, target.loginId);
+    setState((prev) => ({
+      ...prev,
+      executives: prev.executives.map((ex) =>
+        ex.id === executiveId ? { ...ex, passwordHash: nextHash } : ex
+      ),
+    }));
+    return {
+      ok: true,
+      message: lang === 'mr' ? 'पासवर्ड यशस्वीरित्या बदलला!' : 'Password changed successfully!',
+    };
+  };
+
+  const handleApproveOfficerRegistration = (executiveId: string) => {
+    setState((prev) => ({
+      ...prev,
+      executives: prev.executives.map((ex) =>
+        ex.id === executiveId ? { ...ex, approvalStatus: 'Approved', isActive: true } : ex
+      ),
+    }));
+  };
+
+  const handleRejectOfficerRegistration = (executiveId: string) => {
+    setState((prev) => ({
+      ...prev,
+      executives: prev.executives.map((ex) =>
+        ex.id === executiveId ? { ...ex, approvalStatus: 'Rejected', isActive: false } : ex
+      ),
+    }));
+  };
+
+  const handleToggleOfficerActive = (executiveId: string) => {
+    setState((prev) => ({
+      ...prev,
+      executives: prev.executives.map((ex) =>
+        ex.id === executiveId ? { ...ex, isActive: !ex.isActive } : ex
+      ),
+    }));
+  };
+
+  const handleAdminResetOfficerPassword = async (executiveId: string, newPassword: string) => {
+    const target = state.executives.find((ex) => ex.id === executiveId);
+    if (!target) return;
+    const nextHash = await hashOfficerPassword(newPassword, target.loginId);
+    setState((prev) => ({
+      ...prev,
+      executives: prev.executives.map((ex) =>
+        ex.id === executiveId ? { ...ex, passwordHash: nextHash } : ex
+      ),
+    }));
+  };
+
+  const handleUpdateAuthorizedAdminEmails = (emails: string[]) => {
+    if (emails.length === 0) return;
+    setState((prev) => ({ ...prev, authorizedAdminEmails: emails }));
+  };
+
+  const handleLogoutAdmin = async () => {
+    try {
+      await signOut(auth);
+    } catch {
+      // Ignore signOut failures
+    }
+    setAdminUser(null);
+    setActiveView('home');
+  };
+
+  const handleLogoutOfficer = () => {
+    setLoggedInOfficerId(null);
+    setActiveView('home');
   };
 
   const handleSubmitInquiry = (data: {
@@ -240,6 +496,8 @@ function DigiwebPortalApp() {
         activeView={activeView}
         searchQuery={searchQuery}
         activeOfficer={activeOfficer}
+        adminUser={adminUser}
+        isOfficerLoggedIn={Boolean(loggedInOfficerId)}
         pendingCount={pendingCount}
         onChangeLang={setLang}
         onChangeView={switchView}
@@ -305,11 +563,24 @@ function DigiwebPortalApp() {
           <SalesLoginPage
             lang={lang}
             executives={state.executives}
+            authorizedAdminEmails={state.authorizedAdminEmails}
+            initialTab={loginDefaultTab}
+            authNotice={authNotice}
             onLoginAsOfficer={(execId) => {
+              setLoggedInOfficerId(execId);
               setActiveOfficerId(execId);
-              switchView('officer');
+              setAuthNotice('');
+              setActiveView('officer');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            onLoginAsAdmin={() => switchView('admin')}
+            onRegisterOfficer={handleRegisterOfficer}
+            onResetOfficerPassword={handleResetOfficerPassword}
+            onGoogleAdminAuthenticated={(user) => {
+              setAdminUser(user);
+              setAuthNotice('');
+              setActiveView('admin');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
 
@@ -319,18 +590,23 @@ function DigiwebPortalApp() {
             searchQuery={searchQuery}
             executives={state.executives}
             activeOfficer={activeOfficer}
+            isAdminViewing={Boolean(adminUser)}
             workLogs={state.workLogs}
             payouts={state.payouts}
             onSelectOfficer={setActiveOfficerId}
             onSubmitWork={handleSubmitWork}
+            onChangeOwnPassword={handleChangeOwnPassword}
+            onLogoutOfficer={handleLogoutOfficer}
             onSwitchView={switchView}
           />
         )}
 
-        {activeView === 'admin' && (
+        {activeView === 'admin' && adminUser && (
           <AdminView
             lang={lang}
             searchQuery={searchQuery}
+            adminUser={adminUser}
+            authorizedAdminEmails={state.authorizedAdminEmails}
             brand={state.brand}
             heroSlides={state.heroSlides}
             services={state.services}
@@ -349,6 +625,12 @@ function DigiwebPortalApp() {
             onRejectWork={handleRejectWork}
             onSettlePayroll={handleSettlePayroll}
             onAddExecutive={handleAddExecutive}
+            onApproveOfficerRegistration={handleApproveOfficerRegistration}
+            onRejectOfficerRegistration={handleRejectOfficerRegistration}
+            onToggleOfficerActive={handleToggleOfficerActive}
+            onAdminResetOfficerPassword={handleAdminResetOfficerPassword}
+            onUpdateAuthorizedAdminEmails={handleUpdateAuthorizedAdminEmails}
+            onLogoutAdmin={handleLogoutAdmin}
             onResetDemoData={handleResetDemoData}
             onSwitchView={switchView}
           />
