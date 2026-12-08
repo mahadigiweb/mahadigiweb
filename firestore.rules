@@ -29,12 +29,16 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerifiedUser() && (
-        request.auth.token.email == 'mydigiweb111@gmail.com' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        request.auth.token.email.lower() == 'mydigiweb111@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          exists(/databases/$(database)/documents/portal_admin_access/primary) &&
+          request.auth.token.email.lower() in get(/databases/$(database)/documents/portal_admin_access/primary).data.authorizedEmails
+        )
       );
     }
 
-    // --- Validation Blueprints ---
+    // --- Existing Collection Validation Blueprints ---
     function isValidAdmin(data) {
       return data.keys().hasAll(['uid', 'email', 'name', 'createdAt']) &&
         data.keys().hasOnly(['uid', 'email', 'name', 'createdAt']) &&
@@ -204,7 +208,178 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
-    // --- Collection Rules ---
+    // --- Active Portal Sync Validation Blueprints ---
+    function isValidPortalConfig(data) {
+      return data.keys().hasAll(['titleMr', 'titleEn', 'subtitleMr', 'subtitleEn', 'logoUrl', 'logoIcon', 'baseExecutiveCount', 'updatedAt']) &&
+        data.keys().hasOnly(['titleMr', 'titleEn', 'subtitleMr', 'subtitleEn', 'logoUrl', 'logoIcon', 'baseExecutiveCount', 'updatedAt']) &&
+        data.titleMr is string && data.titleMr.size() >= 1 && data.titleMr.size() <= 100 &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 100 &&
+        data.subtitleMr is string && data.subtitleMr.size() >= 1 && data.subtitleMr.size() <= 140 &&
+        data.subtitleEn is string && data.subtitleEn.size() >= 1 && data.subtitleEn.size() <= 140 &&
+        data.logoUrl is string && data.logoUrl.size() <= 200000 &&
+        data.logoIcon is string && data.logoIcon.size() >= 1 && data.logoIcon.size() <= 80 &&
+        data.baseExecutiveCount is number && data.baseExecutiveCount >= 0 && data.baseExecutiveCount <= 100000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortalAdminAccess(data) {
+      return data.keys().hasAll(['email', 'authorizedEmails', 'adminPasswordHash', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'authorizedEmails', 'adminPasswordHash', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.authorizedEmails is list && data.authorizedEmails.size() >= 1 && data.authorizedEmails.size() <= 10 &&
+        data.authorizedEmails[0] is string && data.authorizedEmails[0].size() >= 3 && data.authorizedEmails[0].size() <= 120 &&
+        data.adminPasswordHash is string && data.adminPasswordHash.size() == 64 && data.adminPasswordHash.matches('^[a-f0-9]{64}$') &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortalSlide(data) {
+      return data.keys().hasAll(['id', 'titleMr', 'titleEn', 'captionMr', 'captionEn', 'imageUrl', 'order', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'titleMr', 'titleEn', 'captionMr', 'captionEn', 'imageUrl', 'order', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.titleMr is string && data.titleMr.size() >= 1 && data.titleMr.size() <= 140 &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 140 &&
+        data.captionMr is string && data.captionMr.size() <= 320 &&
+        data.captionEn is string && data.captionEn.size() <= 320 &&
+        data.imageUrl is string && data.imageUrl.size() <= 600000 &&
+        data.order is number && data.order >= 0 && data.order <= 1000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortalServiceItem(data) {
+      return data.keys().hasAll(['id', 'icon', 'accent', 'titleMr', 'titleEn', 'descMr', 'descEn', 'tagMr', 'tagEn', 'order', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'icon', 'accent', 'titleMr', 'titleEn', 'descMr', 'descEn', 'tagMr', 'tagEn', 'order', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 80 &&
+        data.accent is string && data.accent.size() >= 4 && data.accent.size() <= 20 &&
+        data.titleMr is string && data.titleMr.size() >= 1 && data.titleMr.size() <= 140 &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 140 &&
+        data.descMr is string && data.descMr.size() <= 600 &&
+        data.descEn is string && data.descEn.size() <= 600 &&
+        data.tagMr is string && data.tagMr.size() >= 1 && data.tagMr.size() <= 60 &&
+        data.tagEn is string && data.tagEn.size() >= 1 && data.tagEn.size() <= 60 &&
+        data.order is number && data.order >= 0 && data.order <= 1000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortalPackageItem(data) {
+      return data.keys().hasAll(['id', 'nameMr', 'nameEn', 'priceMr', 'priceEn', 'descMr', 'descEn', 'featuresMr', 'featuresEn', 'highlight', 'order', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nameMr', 'nameEn', 'priceMr', 'priceEn', 'descMr', 'descEn', 'featuresMr', 'featuresEn', 'highlight', 'order', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.nameMr is string && data.nameMr.size() >= 1 && data.nameMr.size() <= 120 &&
+        data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 120 &&
+        data.priceMr is string && data.priceMr.size() >= 1 && data.priceMr.size() <= 40 &&
+        data.priceEn is string && data.priceEn.size() >= 1 && data.priceEn.size() <= 40 &&
+        data.descMr is string && data.descMr.size() <= 360 &&
+        data.descEn is string && data.descEn.size() <= 360 &&
+        data.featuresMr is list && data.featuresMr.size() <= 20 &&
+        (data.featuresMr.size() == 0 || (data.featuresMr[0] is string && data.featuresMr[0].size() <= 160)) &&
+        data.featuresEn is list && data.featuresEn.size() <= 20 &&
+        (data.featuresEn.size() == 0 || (data.featuresEn[0] is string && data.featuresEn[0].size() <= 160)) &&
+        data.highlight is bool &&
+        data.order is number && data.order >= 0 && data.order <= 1000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortalDemoItem(data) {
+      return data.keys().hasAll(['id', 'titleMr', 'titleEn', 'categoryMr', 'categoryEn', 'descMr', 'descEn', 'htmlCode', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'titleMr', 'titleEn', 'categoryMr', 'categoryEn', 'descMr', 'descEn', 'htmlCode', 'isActive', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.titleMr is string && data.titleMr.size() >= 1 && data.titleMr.size() <= 140 &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 140 &&
+        data.categoryMr is string && data.categoryMr.size() >= 1 && data.categoryMr.size() <= 60 &&
+        data.categoryEn is string && data.categoryEn.size() >= 1 && data.categoryEn.size() <= 60 &&
+        data.descMr is string && data.descMr.size() <= 400 &&
+        data.descEn is string && data.descEn.size() <= 400 &&
+        data.htmlCode is string && data.htmlCode.size() >= 1 && data.htmlCode.size() <= 150000 &&
+        data.isActive is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortalOfficerEmail(data) {
+      return data.keys().hasAll(['executiveId', 'loginId', 'updatedAt']) &&
+        data.keys().hasOnly(['executiveId', 'loginId', 'updatedAt']) &&
+        isValidId(data.executiveId) &&
+        data.loginId is string && data.loginId.size() >= 4 && data.loginId.size() <= 40 && data.loginId.matches('^[A-Z0-9\\-]+$') &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortalOfficerLookup(data) {
+      return data.keys().hasAll(['executiveId', 'loginId', 'email', 'passwordHash', 'approvalStatus', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['executiveId', 'loginId', 'email', 'passwordHash', 'approvalStatus', 'isActive', 'updatedAt']) &&
+        isValidId(data.executiveId) &&
+        data.loginId is string && data.loginId.size() >= 4 && data.loginId.size() <= 40 && data.loginId.matches('^[A-Z0-9\\-]+$') &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.passwordHash is string && data.passwordHash.size() == 64 && data.passwordHash.matches('^[a-f0-9]{64}$') &&
+        data.approvalStatus in ['Pending', 'Approved', 'Rejected'] &&
+        data.isActive is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortalExecutive(data) {
+      return data.keys().hasAll(['id', 'nameMr', 'nameEn', 'districtMr', 'districtEn', 'talukaMr', 'code', 'loginId', 'passwordHash', 'approvalStatus', 'registeredAt', 'phone', 'email', 'payableBalance', 'totalSettled', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nameMr', 'nameEn', 'districtMr', 'districtEn', 'talukaMr', 'code', 'loginId', 'passwordHash', 'approvalStatus', 'registeredAt', 'phone', 'email', 'payableBalance', 'totalSettled', 'isActive', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.nameMr is string && data.nameMr.size() >= 1 && data.nameMr.size() <= 120 &&
+        data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 120 &&
+        data.districtMr is string && data.districtMr.size() >= 1 && data.districtMr.size() <= 60 &&
+        data.districtEn is string && data.districtEn.size() >= 1 && data.districtEn.size() <= 60 &&
+        data.talukaMr is string && data.talukaMr.size() >= 1 && data.talukaMr.size() <= 60 &&
+        data.code is string && data.code.size() >= 3 && data.code.size() <= 40 &&
+        data.loginId is string && data.loginId.size() >= 4 && data.loginId.size() <= 40 && data.loginId.matches('^[A-Z0-9\\-]+$') &&
+        data.passwordHash is string && data.passwordHash.size() == 64 && data.passwordHash.matches('^[a-f0-9]{64}$') &&
+        data.approvalStatus in ['Pending', 'Approved', 'Rejected'] &&
+        data.registeredAt is string && data.registeredAt.size() <= 32 &&
+        data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 24 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.payableBalance is number && data.payableBalance >= 0 && data.payableBalance <= 100000000 &&
+        data.totalSettled is number && data.totalSettled >= 0 && data.totalSettled <= 100000000 &&
+        data.isActive is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortalWorkLog(data) {
+      return data.keys().hasAll(['id', 'executiveId', 'workDate', 'taskType', 'district', 'clientName', 'amount', 'proofNote', 'status', 'rejectionReason', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'executiveId', 'workDate', 'taskType', 'district', 'clientName', 'amount', 'proofNote', 'status', 'rejectionReason', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.executiveId) &&
+        data.workDate is string && data.workDate.size() >= 4 && data.workDate.size() <= 32 &&
+        data.taskType is string && data.taskType.size() >= 1 && data.taskType.size() <= 80 &&
+        data.district is string && data.district.size() >= 1 && data.district.size() <= 60 &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 140 &&
+        data.amount is number && data.amount >= 0 && data.amount <= 10000000 &&
+        data.proofNote is string && data.proofNote.size() <= 300 &&
+        data.status in ['Pending', 'Approved', 'Rejected'] &&
+        data.rejectionReason is string && data.rejectionReason.size() <= 300 &&
+        data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 40 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortalPayout(data) {
+      return data.keys().hasAll(['id', 'executiveId', 'executiveName', 'district', 'amount', 'settledDate', 'reference', 'note', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'executiveId', 'executiveName', 'district', 'amount', 'settledDate', 'reference', 'note', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.executiveId) &&
+        data.executiveName is string && data.executiveName.size() >= 1 && data.executiveName.size() <= 120 &&
+        data.district is string && data.district.size() >= 1 && data.district.size() <= 60 &&
+        data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+        data.settledDate is string && data.settledDate.size() >= 4 && data.settledDate.size() <= 32 &&
+        data.reference is string && data.reference.size() >= 1 && data.reference.size() <= 100 &&
+        data.note is string && data.note.size() <= 300 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPortalInquiry(data) {
+      return data.keys().hasAll(['id', 'name', 'phone', 'district', 'service', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'name', 'phone', 'district', 'service', 'createdAt']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 24 &&
+        data.district is string && data.district.size() >= 1 && data.district.size() <= 60 &&
+        data['service'] is string && data['service'].size() >= 1 && data['service'].size() <= 140 &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Existing Collection Rules ---
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminId));
       allow list: if isAdmin();
@@ -397,6 +572,163 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidId(orderCode) && isAdmin();
+    }
+
+    // --- Active Multi-Device Portal Sync Collection Rules ---
+    match /portal_config/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if true;
+      allow create, update: if isValidId(configId) && isAdmin() && isValidPortalConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    match /portal_admin_access/{emailKey} {
+      allow get: if isValidId(emailKey);
+      allow list: if isAdmin();
+      allow create, update: if isValidId(emailKey) && isAdmin() && isValidPortalAdminAccess(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(emailKey) && isAdmin();
+    }
+
+    match /portal_slides/{slideId} {
+      allow get: if isValidId(slideId);
+      allow list: if true;
+      allow create, update: if isValidId(slideId) && isAdmin() && isValidPortalSlide(incoming()) &&
+        incoming().id == slideId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(slideId) && isAdmin();
+    }
+
+    match /portal_services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create, update: if isValidId(serviceId) && isAdmin() && isValidPortalServiceItem(incoming()) &&
+        incoming().id == serviceId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    match /portal_packages/{packageId} {
+      allow get: if isValidId(packageId);
+      allow list: if true;
+      allow create, update: if isValidId(packageId) && isAdmin() && isValidPortalPackageItem(incoming()) &&
+        incoming().id == packageId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(packageId) && isAdmin();
+    }
+
+    match /portal_demos/{demoId} {
+      allow get: if isValidId(demoId);
+      allow list: if true;
+      allow create, update: if isValidId(demoId) && isAdmin() && isValidPortalDemoItem(incoming()) &&
+        incoming().id == demoId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(demoId) && isAdmin();
+    }
+
+    match /portal_officer_email/{emailKey} {
+      allow get: if isValidId(emailKey);
+      allow list: if isAdmin();
+      allow create: if isValidId(emailKey) && isValidPortalOfficerEmail(incoming()) &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/portal_executives/$(incoming().executiveId));
+      allow update, delete: if isValidId(emailKey) && isAdmin();
+    }
+
+    match /portal_officer_lookup/{loginId} {
+      allow get: if isValidId(loginId);
+      allow list: if isAdmin();
+      allow create: if isValidId(loginId) && isValidPortalOfficerLookup(incoming()) &&
+        incoming().loginId == loginId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            incoming().approvalStatus == 'Pending' &&
+            incoming().isActive == false &&
+            existsAfter(/databases/$(database)/documents/portal_executives/$(incoming().executiveId))
+          )
+        );
+      allow update: if isValidId(loginId) && isValidPortalOfficerLookup(incoming()) &&
+        incoming().loginId == existing().loginId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            incoming().executiveId == existing().executiveId &&
+            incoming().email == existing().email &&
+            incoming().approvalStatus == existing().approvalStatus &&
+            incoming().isActive == existing().isActive &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['passwordHash', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(loginId) && isAdmin();
+    }
+
+    match /portal_executives/{execId} {
+      allow get: if isValidId(execId);
+      allow list: if isAdmin();
+      allow create: if isValidId(execId) && isValidPortalExecutive(incoming()) &&
+        incoming().id == execId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            incoming().approvalStatus == 'Pending' &&
+            incoming().isActive == false &&
+            incoming().payableBalance == 0 &&
+            incoming().totalSettled == 0 &&
+            existsAfter(/databases/$(database)/documents/portal_officer_lookup/$(incoming().loginId))
+          )
+        );
+      allow update: if isValidId(execId) && isValidPortalExecutive(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().loginId == existing().loginId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            incoming().approvalStatus == existing().approvalStatus &&
+            incoming().isActive == existing().isActive &&
+            incoming().payableBalance == existing().payableBalance &&
+            incoming().totalSettled == existing().totalSettled &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['passwordHash', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(execId) && isAdmin();
+    }
+
+    match /portal_work_logs/{workId} {
+      allow get: if isValidId(workId);
+      allow list: if isAdmin() || resource.data.executiveId != '';
+      allow create: if isValidId(workId) && isValidPortalWorkLog(incoming()) &&
+        incoming().id == workId &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/portal_executives/$(incoming().executiveId)) && (
+          isAdmin() || (
+            incoming().status == 'Pending' &&
+            incoming().rejectionReason == '' &&
+            get(/databases/$(database)/documents/portal_executives/$(incoming().executiveId)).data.isActive == true &&
+            get(/databases/$(database)/documents/portal_executives/$(incoming().executiveId)).data.approvalStatus == 'Approved'
+          )
+        );
+      allow update: if isValidId(workId) && isAdmin() && isValidPortalWorkLog(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().executiveId == existing().executiveId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(workId) && isAdmin();
+    }
+
+    match /portal_payouts/{payoutId} {
+      allow get: if isValidId(payoutId);
+      allow list: if isAdmin() || resource.data.executiveId != '';
+      allow create: if isValidId(payoutId) && isAdmin() && isValidPortalPayout(incoming()) &&
+        incoming().id == payoutId &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/portal_executives/$(incoming().executiveId));
+      allow update, delete: if isValidId(payoutId) && isAdmin();
+    }
+
+    match /portal_inquiries/{inquiryId} {
+      allow get, delete: if isValidId(inquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(inquiryId) && isValidPortalInquiry(incoming()) &&
+        incoming().id == inquiryId &&
+        incoming().createdAt == request.time;
     }
   }
 }

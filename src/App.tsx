@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { useEffect, useRef, useState } from 'react';
+import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import { AdminView } from './components/AdminView';
 import { DemosPage } from './components/DemosPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -15,7 +15,6 @@ import {
   BrandSettings,
   DigitalDemo,
   Executive,
-  generateOfficerLoginId,
   hashAdminPassword,
   hashOfficerPassword,
   HeroSlide,
@@ -27,21 +26,56 @@ import {
   PortalState,
   PricingPackage,
   savePortalState,
+  ServiceInquiry,
   TaskType,
   WorkLogEntry,
 } from './data/digiwebStore';
-import { auth } from './lib/firebase';
+import { ADMIN_EMAIL, auth, googleProvider } from './lib/firebase';
+import {
+  approveWorkInFirestore,
+  createInquiryInFirestore,
+  createWorkLogInFirestore,
+  ensureSeededInFirestore,
+  generateUniqueLoginIdInFirestore,
+  lookupOfficerByIdentifierInFirestore,
+  registerOfficerInFirestore,
+  rejectWorkInFirestore,
+  resetPortalToDefaultsInFirestore,
+  saveAdminAccessToFirestore,
+  saveBrandConfigToFirestore,
+  settlePayrollInFirestore,
+  subscribeAdminPortalData,
+  subscribeOfficerSessionData,
+  subscribePublicPortalData,
+  syncDemosToFirestore,
+  syncPackagesToFirestore,
+  syncServicesToFirestore,
+  syncSlidesToFirestore,
+  updateExecutiveAdminStatusInFirestore,
+  updateOfficerPasswordInFirestore,
+} from './lib/portalFirestore';
+
+function mergeExecutivesById(current: Executive[], incoming: Executive[]): Executive[] {
+  const map = new Map<string, Executive>();
+  current.forEach((ex) => map.set(ex.id, ex));
+  incoming.forEach((ex) => map.set(ex.id, ex));
+  return Array.from(map.values());
+}
 
 function DigiwebPortalApp() {
   const [lang, setLang] = useState<Lang>('mr');
   const [activeView, setActiveView] = useState<AppView>('home');
   const [searchQuery, setSearchQuery] = useState('');
   const [state, setState] = useState<PortalState>(() => loadPortalState());
+  const stateRef = useRef<PortalState>(state);
+  stateRef.current = state;
+
   const [activeOfficerId, setActiveOfficerId] = useState<string>(
     () => loadPortalState().executives[0]?.id || 'exec_rahul'
   );
   const [loggedInOfficerId, setLoggedInOfficerId] = useState<string | null>(null);
   const [adminUser, setAdminUser] = useState<AdminGoogleUser | null>(null);
+  const [firebaseCloudAdmin, setFirebaseCloudAdmin] = useState(false);
   const [loginDefaultTab, setLoginDefaultTab] = useState<'officer' | 'admin'>('officer');
   const [authNotice, setAuthNotice] = useState('');
 
@@ -53,24 +87,113 @@ function DigiwebPortalApp() {
     savePortalState(state);
   }, [state]);
 
-  // Listen to Firebase Google Auth session for Admin access
+  // 1. Public Real-Time Firestore Subscription (CMS, Slides, Services, Pricing, Demos, Admin Access Hash)
+  useEffect(() => {
+    const unsub = subscribePublicPortalData({
+      onConfig: (brand, baseExecutiveCount) => {
+        setState((prev) => ({ ...prev, brand, baseExecutiveCount }));
+      },
+      onAdminAccess: (authorizedAdminEmails, adminPasswordHash) => {
+        setState((prev) => ({
+          ...prev,
+          authorizedAdminEmails: authorizedAdminEmails.length
+            ? authorizedAdminEmails
+            : prev.authorizedAdminEmails,
+          adminPasswordHash: adminPasswordHash || prev.adminPasswordHash,
+        }));
+      },
+      onSlides: (heroSlides) => {
+        setState((prev) => ({ ...prev, heroSlides }));
+      },
+      onServices: (services) => {
+        setState((prev) => ({ ...prev, services }));
+      },
+      onPackages: (packages) => {
+        setState((prev) => ({ ...prev, packages }));
+      },
+      onDemos: (demos) => {
+        setState((prev) => ({ ...prev, demos }));
+      },
+    });
+    return () => unsub();
+  }, []);
+
+  // 2. Listen to Firebase Google Auth session for Admin Cloud Authority
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (fbUser) => {
       const rawEmail = fbUser?.email || fbUser?.providerData?.[0]?.email || '';
-      if (fbUser && rawEmail) {
+      if (fbUser && rawEmail && fbUser.emailVerified !== false) {
         const lower = rawEmail.toLowerCase();
-        const allowed = state.authorizedAdminEmails.map((em) => em.toLowerCase());
-        if (allowed.includes(lower)) {
+        const allowed = new Set([
+          ADMIN_EMAIL.toLowerCase(),
+          ...stateRef.current.authorizedAdminEmails.map((em) => em.toLowerCase()),
+        ]);
+        if (allowed.has(lower)) {
+          setFirebaseCloudAdmin(true);
           setAdminUser({
             email: lower,
             name: fbUser.displayName || 'Portal Admin',
             photoURL: fbUser.photoURL || undefined,
           });
+          return;
         }
       }
+      setFirebaseCloudAdmin(false);
     });
     return () => unsub();
   }, [state.authorizedAdminEmails]);
+
+  // 3. Seed Firestore once on first Google Admin login & subscribe to full Admin Collections
+  useEffect(() => {
+    if (!firebaseCloudAdmin) return;
+
+    void ensureSeededInFirestore(stateRef.current).catch((err) => {
+      console.error('Seed check error:', err);
+    });
+
+    const unsub = subscribeAdminPortalData({
+      onExecutives: (executives) => {
+        setState((prev) => ({ ...prev, executives }));
+      },
+      onWorkLogs: (workLogs) => {
+        setState((prev) => ({ ...prev, workLogs }));
+      },
+      onPayouts: (payouts) => {
+        setState((prev) => ({ ...prev, payouts }));
+      },
+      onInquiries: (inquiries) => {
+        setState((prev) => ({ ...prev, inquiries }));
+      },
+    });
+    return () => unsub();
+  }, [firebaseCloudAdmin]);
+
+  // 4. Sales Officer Real-Time Session Subscription (Balance, Approval, Active Status, Work Logs, Payouts)
+  useEffect(() => {
+    if (!loggedInOfficerId || firebaseCloudAdmin) return;
+
+    const unsub = subscribeOfficerSessionData(loggedInOfficerId, {
+      onExecutive: (exec) => {
+        setState((prev) => ({
+          ...prev,
+          executives: mergeExecutivesById(prev.executives, [exec]),
+        }));
+      },
+      onWorkLogs: (officerLogs) => {
+        setState((prev) => {
+          const otherLogs = prev.workLogs.filter((w) => w.executiveId !== loggedInOfficerId);
+          return { ...prev, workLogs: [...officerLogs, ...otherLogs] };
+        });
+      },
+      onPayouts: (officerPayouts) => {
+        setState((prev) => {
+          const otherPayouts = prev.payouts.filter((p) => p.executiveId !== loggedInOfficerId);
+          return { ...prev, payouts: [...officerPayouts, ...otherPayouts] };
+        });
+      },
+    });
+    return () => unsub();
+  }, [loggedInOfficerId, firebaseCloudAdmin]);
 
   // Automatically sign out an officer if Admin marks their account Inactive
   useEffect(() => {
@@ -124,25 +247,95 @@ function DigiwebPortalApp() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // --- Reconnect Google Cloud Sync inside Admin Dashboard ---
+  const handleConnectCloudGoogle = async (): Promise<{ ok: boolean; message?: string }> => {
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const email = (
+        result.user.email ||
+        result.user.providerData?.[0]?.email ||
+        ''
+      ).toLowerCase();
+      const allowed = new Set([
+        ADMIN_EMAIL.toLowerCase(),
+        ...state.authorizedAdminEmails.map((e) => e.toLowerCase()),
+      ]);
+      if (!email || !allowed.has(email)) {
+        await signOut(auth);
+        return {
+          ok: false,
+          message:
+            lang === 'mr'
+              ? `प्रवेश नाकारला: ${email || 'Unknown'} हा अधिकृत Admin Google ID नाही.`
+              : `Access denied for ${email}.`,
+        };
+      }
+      setFirebaseCloudAdmin(true);
+      setAdminUser({
+        email,
+        name: result.user.displayName || 'Portal Admin',
+        photoURL: result.user.photoURL || undefined,
+      });
+      return {
+        ok: true,
+        message:
+          lang === 'mr'
+            ? 'Google Cloud Sync यशस्वीरित्या सुरू झाले!'
+            : 'Google Cloud Sync is now active!',
+      };
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      return {
+        ok: false,
+        message:
+          code === 'auth/unauthorized-domain'
+            ? lang === 'mr'
+              ? `डोमेन (${window.location.hostname}) Firebase मध्ये Authorized Domains मध्ये जोडा.`
+              : `Add ${window.location.hostname} to Firebase Console Authorized Domains.`
+            : lang === 'mr'
+            ? `Google Sync सुरू होऊ शकले नाही (${code || 'error'}).`
+            : `Could not start Google Sync (${code || 'error'}).`,
+      };
+    }
+  };
+
   // --- CMS Handlers ---
   const handleUpdateBrand = (brand: BrandSettings) => {
     setState((prev) => ({ ...prev, brand }));
+    if (firebaseCloudAdmin) {
+      void saveBrandConfigToFirestore(brand, stateRef.current.baseExecutiveCount);
+    }
   };
 
   const handleSaveHeroSlides = (heroSlides: HeroSlide[]) => {
     setState((prev) => ({ ...prev, heroSlides }));
+    if (firebaseCloudAdmin) {
+      void syncSlidesToFirestore(heroSlides);
+    }
   };
 
   const handleSaveServices = (services: PortalService[]) => {
     setState((prev) => ({ ...prev, services }));
+    if (firebaseCloudAdmin) {
+      void syncServicesToFirestore(services);
+    }
   };
 
   const handleSavePackages = (packages: PricingPackage[]) => {
     setState((prev) => ({ ...prev, packages }));
+    if (firebaseCloudAdmin) {
+      void syncPackagesToFirestore(packages);
+    }
   };
 
   const handleSaveDemos = (demos: DigitalDemo[]) => {
     setState((prev) => ({ ...prev, demos }));
+    if (firebaseCloudAdmin) {
+      void syncDemosToFirestore(demos);
+    }
   };
 
   // --- Sales Team & Payroll Handlers ---
@@ -156,7 +349,7 @@ function DigiwebPortalApp() {
     proofNote: string;
   }) => {
     const newEntry: WorkLogEntry = {
-      id: `WRK-${Math.floor(1050 + Math.random() * 8900)}`,
+      id: `WRK-${Date.now().toString().slice(-6)}-${Math.floor(10 + Math.random() * 89)}`,
       executiveId: entry.executiveId,
       workDate: entry.workDate,
       taskType: entry.taskType,
@@ -165,6 +358,7 @@ function DigiwebPortalApp() {
       amount: entry.amount,
       proofNote: entry.proofNote,
       status: 'Pending',
+      rejectionReason: '',
       createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
     };
 
@@ -172,25 +366,35 @@ function DigiwebPortalApp() {
       ...prev,
       workLogs: [newEntry, ...prev.workLogs],
     }));
+
+    void createWorkLogInFirestore(newEntry).catch((err) => {
+      console.warn('Firestore work log create skipped or deferred:', err);
+    });
   };
 
   const handleApproveWork = (workId: string) => {
-    setState((prev) => {
-      const target = prev.workLogs.find((w) => w.id === workId);
-      if (!target || target.status !== 'Pending') return prev;
+    const targetWork = stateRef.current.workLogs.find((w) => w.id === workId);
+    const targetExec = targetWork
+      ? stateRef.current.executives.find((ex) => ex.id === targetWork.executiveId)
+      : undefined;
 
-      return {
-        ...prev,
-        workLogs: prev.workLogs.map((w) =>
-          w.id === workId ? { ...w, status: 'Approved' } : w
-        ),
-        executives: prev.executives.map((ex) =>
-          ex.id === target.executiveId
-            ? { ...ex, payableBalance: ex.payableBalance + target.amount }
-            : ex
-        ),
-      };
-    });
+    if (!targetWork || targetWork.status !== 'Pending') return;
+
+    setState((prev) => ({
+      ...prev,
+      workLogs: prev.workLogs.map((w) =>
+        w.id === workId ? { ...w, status: 'Approved' } : w
+      ),
+      executives: prev.executives.map((ex) =>
+        ex.id === targetWork.executiveId
+          ? { ...ex, payableBalance: ex.payableBalance + targetWork.amount }
+          : ex
+      ),
+    }));
+
+    if (firebaseCloudAdmin && targetExec) {
+      void approveWorkInFirestore(targetWork, targetExec);
+    }
   };
 
   const handleRejectWork = (workId: string, reason: string) => {
@@ -200,6 +404,10 @@ function DigiwebPortalApp() {
         w.id === workId ? { ...w, status: 'Rejected', rejectionReason: reason } : w
       ),
     }));
+
+    if (firebaseCloudAdmin) {
+      void rejectWorkInFirestore(workId, reason);
+    }
   };
 
   const handleSettlePayroll = (
@@ -208,16 +416,17 @@ function DigiwebPortalApp() {
     note: string
   ) => {
     const today = new Date().toISOString().slice(0, 10);
-    setState((prev) => {
-      const newPayouts: PayoutRecord[] = [];
-      const updatedExecutives = prev.executives.map((ex) => {
-        const shouldSettle =
-          (targetExecutiveId === 'ALL' || ex.id === targetExecutiveId) &&
-          ex.payableBalance > 0;
-        if (!shouldSettle) return ex;
+    const settledPairs: { executive: Executive; payout: PayoutRecord }[] = [];
 
-        newPayouts.push({
-          id: `PAY-${Math.floor(1000 + Math.random() * 8999)}`,
+    stateRef.current.executives.forEach((ex, idx) => {
+      const shouldSettle =
+        (targetExecutiveId === 'ALL' || ex.id === targetExecutiveId) &&
+        ex.payableBalance > 0;
+      if (!shouldSettle) return;
+      settledPairs.push({
+        executive: ex,
+        payout: {
+          id: `PAY-${Date.now().toString().slice(-5)}-${idx + 1}`,
           executiveId: ex.id,
           executiveName: ex.nameMr,
           district: ex.districtMr,
@@ -225,23 +434,32 @@ function DigiwebPortalApp() {
           settledDate: today,
           reference,
           note,
-        });
-
-        return {
-          ...ex,
-          totalSettled: ex.totalSettled + ex.payableBalance,
-          payableBalance: 0,
-        };
+        },
       });
-
-      if (newPayouts.length === 0) return prev;
-
-      return {
-        ...prev,
-        executives: updatedExecutives,
-        payouts: [...newPayouts, ...prev.payouts],
-      };
     });
+
+    if (settledPairs.length === 0) return;
+
+    const newPayouts = settledPairs.map((p) => p.payout);
+    const settledIds = new Set(settledPairs.map((p) => p.executive.id));
+
+    setState((prev) => ({
+      ...prev,
+      executives: prev.executives.map((ex) =>
+        settledIds.has(ex.id)
+          ? {
+              ...ex,
+              totalSettled: ex.totalSettled + ex.payableBalance,
+              payableBalance: 0,
+            }
+          : ex
+      ),
+      payouts: [...newPayouts, ...prev.payouts],
+    }));
+
+    if (firebaseCloudAdmin) {
+      void settlePayrollInFirestore(settledPairs);
+    }
   };
 
   const handleAddExecutive = async (execData: {
@@ -253,7 +471,10 @@ function DigiwebPortalApp() {
     email: string;
     password: string;
   }): Promise<Executive> => {
-    const loginId = generateOfficerLoginId(execData.districtMr, state.executives);
+    const loginId = await generateUniqueLoginIdInFirestore(
+      execData.districtMr,
+      stateRef.current.executives
+    );
     const passwordHash = await hashOfficerPassword(execData.password, loginId);
     const newExec: Executive = {
       id: `exec_${Date.now()}`,
@@ -278,6 +499,10 @@ function DigiwebPortalApp() {
       ...prev,
       executives: [newExec, ...prev.executives],
     }));
+
+    if (firebaseCloudAdmin) {
+      await registerOfficerInFirestore(newExec);
+    }
     return newExec;
   };
 
@@ -289,7 +514,10 @@ function DigiwebPortalApp() {
     email: string;
     password: string;
   }): Promise<Executive> => {
-    const loginId = generateOfficerLoginId(data.districtMr, state.executives);
+    const loginId = await generateUniqueLoginIdInFirestore(
+      data.districtMr,
+      stateRef.current.executives
+    );
     const passwordHash = await hashOfficerPassword(data.password, loginId);
     const newExec: Executive = {
       id: `exec_${Date.now()}`,
@@ -310,6 +538,8 @@ function DigiwebPortalApp() {
       isActive: false,
     };
 
+    await registerOfficerInFirestore(newExec);
+
     setState((prev) => ({
       ...prev,
       executives: [newExec, ...prev.executives],
@@ -323,12 +553,16 @@ function DigiwebPortalApp() {
     newPassword: string
   ): Promise<{ ok: boolean; message: string }> => {
     const needle = loginIdOrEmail.trim().toLowerCase();
-    const matched = state.executives.find(
-      (ex) =>
-        ex.loginId.toLowerCase() === needle ||
-        ex.email.toLowerCase() === needle ||
-        ex.code.toLowerCase() === needle
-    );
+    let matched = await lookupOfficerByIdentifierInFirestore(loginIdOrEmail).catch(() => null);
+    if (!matched) {
+      matched =
+        stateRef.current.executives.find(
+          (ex) =>
+            ex.loginId.toLowerCase() === needle ||
+            ex.email.toLowerCase() === needle ||
+            ex.code.toLowerCase() === needle
+        ) || null;
+    }
 
     if (!matched) {
       return {
@@ -353,11 +587,17 @@ function DigiwebPortalApp() {
     }
 
     const newHash = await hashOfficerPassword(newPassword, matched.loginId);
+    try {
+      await updateOfficerPasswordInFirestore(matched, newHash);
+    } catch {
+      // Fallback for unseeded local demo account
+    }
+
     setState((prev) => ({
       ...prev,
-      executives: prev.executives.map((ex) =>
-        ex.id === matched.id ? { ...ex, passwordHash: newHash } : ex
-      ),
+      executives: mergeExecutivesById(prev.executives, [
+        { ...matched, passwordHash: newHash },
+      ]),
     }));
 
     return {
@@ -374,7 +614,7 @@ function DigiwebPortalApp() {
     currentPassword: string,
     newPassword: string
   ): Promise<{ ok: boolean; message: string }> => {
-    const target = state.executives.find((ex) => ex.id === executiveId);
+    const target = stateRef.current.executives.find((ex) => ex.id === executiveId);
     if (!target) {
       return { ok: false, message: 'Account not found.' };
     }
@@ -386,6 +626,12 @@ function DigiwebPortalApp() {
       };
     }
     const nextHash = await hashOfficerPassword(newPassword, target.loginId);
+    try {
+      await updateOfficerPasswordInFirestore(target, nextHash);
+    } catch {
+      // Fallback for unseeded local demo account
+    }
+
     setState((prev) => ({
       ...prev,
       executives: prev.executives.map((ex) =>
@@ -399,52 +645,76 @@ function DigiwebPortalApp() {
   };
 
   const handleApproveOfficerRegistration = (executiveId: string) => {
+    const target = stateRef.current.executives.find((ex) => ex.id === executiveId);
+    if (!target) return;
+    const updated: Executive = { ...target, approvalStatus: 'Approved', isActive: true };
+
     setState((prev) => ({
       ...prev,
-      executives: prev.executives.map((ex) =>
-        ex.id === executiveId ? { ...ex, approvalStatus: 'Approved', isActive: true } : ex
-      ),
+      executives: prev.executives.map((ex) => (ex.id === executiveId ? updated : ex)),
     }));
+    if (firebaseCloudAdmin) {
+      void updateExecutiveAdminStatusInFirestore(updated);
+    }
   };
 
   const handleRejectOfficerRegistration = (executiveId: string) => {
+    const target = stateRef.current.executives.find((ex) => ex.id === executiveId);
+    if (!target) return;
+    const updated: Executive = { ...target, approvalStatus: 'Rejected', isActive: false };
+
     setState((prev) => ({
       ...prev,
-      executives: prev.executives.map((ex) =>
-        ex.id === executiveId ? { ...ex, approvalStatus: 'Rejected', isActive: false } : ex
-      ),
+      executives: prev.executives.map((ex) => (ex.id === executiveId ? updated : ex)),
     }));
+    if (firebaseCloudAdmin) {
+      void updateExecutiveAdminStatusInFirestore(updated);
+    }
   };
 
   const handleToggleOfficerActive = (executiveId: string) => {
+    const target = stateRef.current.executives.find((ex) => ex.id === executiveId);
+    if (!target) return;
+    const updated: Executive = { ...target, isActive: !target.isActive };
+
     setState((prev) => ({
       ...prev,
-      executives: prev.executives.map((ex) =>
-        ex.id === executiveId ? { ...ex, isActive: !ex.isActive } : ex
-      ),
+      executives: prev.executives.map((ex) => (ex.id === executiveId ? updated : ex)),
     }));
+    if (firebaseCloudAdmin) {
+      void updateExecutiveAdminStatusInFirestore(updated);
+    }
   };
 
   const handleAdminResetOfficerPassword = async (executiveId: string, newPassword: string) => {
-    const target = state.executives.find((ex) => ex.id === executiveId);
+    const target = stateRef.current.executives.find((ex) => ex.id === executiveId);
     if (!target) return;
     const nextHash = await hashOfficerPassword(newPassword, target.loginId);
+    const updated: Executive = { ...target, passwordHash: nextHash };
+
     setState((prev) => ({
       ...prev,
-      executives: prev.executives.map((ex) =>
-        ex.id === executiveId ? { ...ex, passwordHash: nextHash } : ex
-      ),
+      executives: prev.executives.map((ex) => (ex.id === executiveId ? updated : ex)),
     }));
+    if (firebaseCloudAdmin) {
+      await updateExecutiveAdminStatusInFirestore(updated);
+    }
   };
 
   const handleUpdateAuthorizedAdminEmails = (emails: string[]) => {
     if (emails.length === 0) return;
     setState((prev) => ({ ...prev, authorizedAdminEmails: emails }));
+    if (firebaseCloudAdmin) {
+      void saveAdminAccessToFirestore(emails, stateRef.current.adminPasswordHash);
+    }
   };
 
   const handleResetAdminPortalPassword = async (newPassword: string) => {
     const nextHash = await hashAdminPassword(newPassword);
     setState((prev) => ({ ...prev, adminPasswordHash: nextHash }));
+    if (firebaseCloudAdmin) {
+      await saveAdminAccessToFirestore(stateRef.current.authorizedAdminEmails, nextHash);
+    }
   };
 
   const handleLogoutAdmin = async () => {
@@ -453,6 +723,7 @@ function DigiwebPortalApp() {
     } catch {
       // Ignore signOut failures
     }
+    setFirebaseCloudAdmin(false);
     setAdminUser(null);
     setActiveView('home');
   };
@@ -468,22 +739,26 @@ function DigiwebPortalApp() {
     district: string;
     service: string;
   }) => {
+    const inquiry: ServiceInquiry = {
+      id: `INQ-${Date.now()}`,
+      ...data,
+      createdAt: new Date().toISOString(),
+    };
     setState((prev) => ({
       ...prev,
-      inquiries: [
-        {
-          id: `INQ-${Date.now()}`,
-          ...data,
-          createdAt: new Date().toISOString(),
-        },
-        ...prev.inquiries,
-      ],
+      inquiries: [inquiry, ...prev.inquiries],
     }));
+    void createInquiryInFirestore(inquiry).catch((err) => {
+      console.warn('Firestore inquiry save skipped:', err);
+    });
   };
 
   const handleResetDemoData = () => {
     setState(INITIAL_PORTAL_STATE);
     setActiveOfficerId(INITIAL_PORTAL_STATE.executives[0].id);
+    if (firebaseCloudAdmin) {
+      void resetPortalToDefaultsInFirestore();
+    }
   };
 
   const pendingCount = state.workLogs.filter((w) => w.status === 'Pending').length;
@@ -572,7 +847,13 @@ function DigiwebPortalApp() {
             adminPasswordHash={state.adminPasswordHash}
             initialTab={loginDefaultTab}
             authNotice={authNotice}
-            onLoginAsOfficer={(execId) => {
+            onLoginAsOfficer={(execId, syncedExecutive) => {
+              if (syncedExecutive) {
+                setState((prev) => ({
+                  ...prev,
+                  executives: mergeExecutivesById(prev.executives, [syncedExecutive]),
+                }));
+              }
               setLoggedInOfficerId(execId);
               setActiveOfficerId(execId);
               setAuthNotice('');
@@ -581,8 +862,11 @@ function DigiwebPortalApp() {
             }}
             onRegisterOfficer={handleRegisterOfficer}
             onResetOfficerPassword={handleResetOfficerPassword}
-            onGoogleAdminAuthenticated={(user) => {
+            onGoogleAdminAuthenticated={(user, viaFirebaseGoogle) => {
               setAdminUser(user);
+              if (viaFirebaseGoogle) {
+                setFirebaseCloudAdmin(true);
+              }
               setAuthNotice('');
               setActiveView('admin');
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -613,6 +897,8 @@ function DigiwebPortalApp() {
             lang={lang}
             searchQuery={searchQuery}
             adminUser={adminUser}
+            isCloudSyncActive={firebaseCloudAdmin}
+            onConnectCloudGoogle={handleConnectCloudGoogle}
             authorizedAdminEmails={state.authorizedAdminEmails}
             brand={state.brand}
             heroSlides={state.heroSlides}

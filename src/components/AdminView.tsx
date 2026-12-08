@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import {
   AppView,
@@ -21,6 +21,8 @@ interface AdminViewProps {
   lang: Lang;
   searchQuery: string;
   adminUser: AdminGoogleUser;
+  isCloudSyncActive: boolean;
+  onConnectCloudGoogle: () => Promise<{ ok: boolean; message?: string }>;
   authorizedAdminEmails: string[];
   brand: BrandSettings;
   heroSlides: HeroSlide[];
@@ -180,6 +182,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
   lang,
   searchQuery,
   adminUser,
+  isCloudSyncActive,
+  onConnectCloudGoogle,
   authorizedAdminEmails,
   brand,
   heroSlides,
@@ -220,6 +224,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   // --- Brand & Logo Form State ---
   const [brandDraft, setBrandDraft] = useState<BrandSettings>(brand);
+  useEffect(() => {
+    setBrandDraft(brand);
+  }, [brand]);
 
   // --- Hero Slides CMS State ---
   const [editingSlideId, setEditingSlideId] = useState<string | null>(null);
@@ -898,6 +905,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <i className="fa-brands fa-google text-[10px]" />
                   {adminUser.email}
                 </span>
+                {isCloudSyncActive ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#22C55E]/15 text-[#15803d] font-semibold text-[11px]">
+                    <i className="fa-solid fa-cloud-check text-[10px]" />
+                    {isMr ? 'Cloud Sync Active' : 'Cloud Sync Active'}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#b45309] font-semibold text-[11px]">
+                    <i className="fa-solid fa-triangle-exclamation text-[10px]" />
+                    {isMr ? 'Local Mode (Google Sync आवश्यक)' : 'Local Mode (Google Sign-In needed for Cloud Save)'}
+                  </span>
+                )}
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -931,6 +949,35 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </button>
             </div>
           </div>
+
+          {!isCloudSyncActive && (
+            <div className="bg-[#FEF3C7] border border-[#F59E0B]/40 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs text-[#92400e] space-y-1">
+                <p className="font-bold">
+                  <i className="fa-solid fa-cloud-arrow-up mr-1.5" />
+                  {isMr
+                    ? 'सर्व डिव्हाइसवर डेटा सेव्ह करण्यासाठी Google ID ने Admin सत्र सत्यापित करा'
+                    : 'Verify Google Admin session to sync changes across all devices'}
+                </p>
+                <p>
+                  {isMr
+                    ? `जर हा डोमेन (${window.location.hostname}) नवीन असेल तर Firebase Console → Authentication → Settings → Authorized domains मध्ये जोडून खालील बटण दाबा.`
+                    : `If using a custom/Vercel domain (${window.location.hostname}), add it in Firebase Console → Authentication → Settings → Authorized domains, then click Connect Google Sync.`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await onConnectCloudGoogle();
+                  if (res.message) showBanner(res.message);
+                }}
+                className="min-h-[38px] px-4 py-2 bg-[#0F294A] hover:bg-[#173a66] text-white text-xs font-semibold rounded-lg shrink-0 cursor-pointer"
+              >
+                <i className="fa-brands fa-google text-[#F26A1B] mr-1.5" />
+                {isMr ? 'Google Cloud Sync सुरू करा' : 'Connect Google Sync'}
+              </button>
+            </div>
+          )}
 
           {/* Top 4 KPI Cards matching Reference Screenshot */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

@@ -7,7 +7,12 @@ import {
   Lang,
   MAHARASHTRA_DISTRICTS_LIST,
 } from '../data/digiwebStore';
-import { auth, googleProvider } from '../lib/firebase';
+import { ADMIN_EMAIL, auth, googleProvider } from '../lib/firebase';
+import {
+  fetchSyncedAdminAccess,
+  isOfficerEmailRegisteredInFirestore,
+  lookupOfficerByIdentifierInFirestore,
+} from '../lib/portalFirestore';
 
 export interface AdminGoogleUser {
   email: string;
@@ -22,7 +27,7 @@ interface SalesLoginPageProps {
   adminPasswordHash: string;
   initialTab?: 'officer' | 'admin';
   authNotice?: string;
-  onLoginAsOfficer: (executiveId: string) => void;
+  onLoginAsOfficer: (executiveId: string, syncedExecutive?: Executive) => void;
   onRegisterOfficer: (data: {
     nameMr: string;
     districtMr: string;
@@ -36,7 +41,7 @@ interface SalesLoginPageProps {
     phone: string,
     newPassword: string
   ) => Promise<{ ok: boolean; message: string }>;
-  onGoogleAdminAuthenticated: (user: AdminGoogleUser) => void;
+  onGoogleAdminAuthenticated: (user: AdminGoogleUser, viaFirebaseGoogle?: boolean) => void;
   onResetAdminPortalPassword: (newPassword: string) => Promise<void>;
 }
 
@@ -100,10 +105,12 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
   const [busy, setBusy] = useState(false);
   const [errorText, setErrorText] = useState('');
   const [successText, setSuccessText] = useState('');
+  const [unauthorizedDomainHost, setUnauthorizedDomainHost] = useState('');
 
   const clearFeedback = () => {
     setErrorText('');
     setSuccessText('');
+    setUnauthorizedDomainHost('');
   };
 
   const handleOfficerLogin = async (e: React.FormEvent) => {
@@ -119,12 +126,16 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
 
     setBusy(true);
     try {
-      const matched = executives.find(
-        (ex) =>
-          ex.loginId.toLowerCase() === idQuery ||
-          ex.email.toLowerCase() === idQuery ||
-          ex.code.toLowerCase() === idQuery
-      );
+      let matched = await lookupOfficerByIdentifierInFirestore(loginIdentifier).catch(() => null);
+      if (!matched) {
+        matched =
+          executives.find(
+            (ex) =>
+              ex.loginId.toLowerCase() === idQuery ||
+              ex.email.toLowerCase() === idQuery ||
+              ex.code.toLowerCase() === idQuery
+          ) || null;
+      }
 
       if (!matched) {
         setErrorText(
@@ -172,7 +183,7 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
         return;
       }
 
-      onLoginAsOfficer(matched.id);
+      onLoginAsOfficer(matched.id, matched);
     } finally {
       setBusy(false);
     }
@@ -214,20 +225,22 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
       return;
     }
 
-    const emailExists = executives.some(
-      (ex) => ex.email.toLowerCase() === regEmail.trim().toLowerCase()
-    );
-    if (emailExists) {
-      setErrorText(
-        isMr
-          ? 'हा ईमेल आधीच नोंदणीकृत आहे. लॉगिन किंवा पासवर्ड रीसेट वापरा.'
-          : 'This email is already registered.'
-      );
-      return;
-    }
-
     setBusy(true);
     try {
+      const cleanEmail = regEmail.trim().toLowerCase();
+      const emailExistsLocally = executives.some(
+        (ex) => ex.email.toLowerCase() === cleanEmail
+      );
+      const emailExistsInCloud = await isOfficerEmailRegisteredInFirestore(cleanEmail);
+      if (emailExistsLocally || emailExistsInCloud) {
+        setErrorText(
+          isMr
+            ? 'हा ईमेल आधीच नोंदणीकृत आहे. लॉगिन किंवा पासवर्ड रीसेट वापरा.'
+            : 'This email is already registered.'
+        );
+        return;
+      }
+
       const created = await onRegisterOfficer({
         nameMr: regName.trim(),
         districtMr: regDistrict,
@@ -311,7 +324,15 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
         result.user.providerData?.[0]?.email ||
         ''
       ).toLowerCase();
-      const allowed = authorizedAdminEmails.map((em) => em.toLowerCase());
+
+      const syncedAccess = await fetchSyncedAdminAccess();
+      const allowed = Array.from(
+        new Set([
+          ADMIN_EMAIL.toLowerCase(),
+          ...authorizedAdminEmails.map((em) => em.toLowerCase()),
+          ...(syncedAccess?.authorizedEmails || []),
+        ])
+      );
 
       if (!email || !allowed.includes(email)) {
         await signOut(auth);
@@ -323,11 +344,14 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
         return;
       }
 
-      onGoogleAdminAuthenticated({
-        email,
-        name: result.user.displayName || 'Portal Admin',
-        photoURL: result.user.photoURL || undefined,
-      });
+      onGoogleAdminAuthenticated(
+        {
+          email,
+          name: result.user.displayName || 'Portal Admin',
+          photoURL: result.user.photoURL || undefined,
+        },
+        true
+      );
     } catch (err: unknown) {
       const code =
         typeof err === 'object' && err !== null && 'code' in err
@@ -342,14 +366,15 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
       } else if (code === 'auth/popup-blocked') {
         setErrorText(
           isMr
-            ? 'ब्राउझरने पॉपअप ब्लॉक केले आहे. कृपया खाली Google ID (ईमेल) व पासवर्डने लॉगिन करा.'
-            : 'Popup blocked by browser. Use Admin Email & Password below.'
+            ? 'ब्राउझरने पॉपअप ब्लॉक केले आहे. कृपया पॉपअप Allow करा किंवा खाली Admin ईमेल व पासवर्डने लॉगिन करा.'
+            : 'Popup blocked by browser. Allow popups or use Admin Email & Password below.'
         );
       } else if (code === 'auth/unauthorized-domain') {
+        setUnauthorizedDomainHost(window.location.hostname);
         setErrorText(
           isMr
-            ? `हा डोमेन (${window.location.hostname}) Firebase मध्ये authorized नाही. कृपया खाली Admin ईमेल व पासवर्डने लॉगिन करा.`
-            : `Domain (${window.location.hostname}) is not authorized in Firebase. Sign in using Admin Email & Password below.`
+            ? `हा डोमेन (${window.location.hostname}) Firebase मध्ये authorized नाही. कृपया खालील डोमेन Firebase Console → Authentication → Settings → Authorized domains मध्ये जोडा किंवा खाली Admin ईमेल व पासवर्ड वापरा.`
+            : `Domain (${window.location.hostname}) is not authorized in Firebase Console yet. Add it under Authentication → Settings → Authorized domains, or sign in with Admin Email & Password below.`
         );
       } else {
         setErrorText(
@@ -374,20 +399,28 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
       return;
     }
 
-    const allowed = authorizedAdminEmails.map((em) => em.toLowerCase());
-    if (!allowed.includes(cleanEmail)) {
-      setErrorText(
-        isMr
-          ? 'हा ईमेल अधिकृत Admin Google ID यादीत नाही.'
-          : 'This email is not in the authorized Admin list.'
-      );
-      return;
-    }
-
     setBusy(true);
     try {
+      const syncedAccess = await fetchSyncedAdminAccess();
+      const allowed = Array.from(
+        new Set([
+          ADMIN_EMAIL.toLowerCase(),
+          ...authorizedAdminEmails.map((em) => em.toLowerCase()),
+          ...(syncedAccess?.authorizedEmails || []),
+        ])
+      );
+      if (!allowed.includes(cleanEmail)) {
+        setErrorText(
+          isMr
+            ? 'हा ईमेल अधिकृत Admin Google ID यादीत नाही.'
+            : 'This email is not in the authorized Admin list.'
+        );
+        return;
+      }
+
+      const activeHash = syncedAccess?.adminPasswordHash || adminPasswordHash;
       const computed = await hashAdminPassword(adminPasswordInput);
-      if (computed !== adminPasswordHash) {
+      if (computed !== activeHash) {
         setErrorText(
           isMr
             ? 'Admin पासवर्ड चुकीचा आहे! कृपया तपासा किंवा खालील "Admin पासवर्ड रीसेट" वापरा.'
@@ -396,10 +429,13 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
         return;
       }
 
-      onGoogleAdminAuthenticated({
-        email: cleanEmail,
-        name: 'Portal Admin',
-      });
+      onGoogleAdminAuthenticated(
+        {
+          email: cleanEmail,
+          name: 'Portal Admin',
+        },
+        false
+      );
     } finally {
       setBusy(false);
     }
@@ -1000,9 +1036,25 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
                   </div>
 
                   {errorText && (
-                    <div className="text-xs text-[#EF4444] bg-red-50 border border-red-200 rounded-lg p-3 flex items-start gap-2">
-                      <i className="fa-solid fa-circle-exclamation mt-0.5 shrink-0" />
-                      <span>{errorText}</span>
+                    <div className="text-xs text-[#EF4444] bg-red-50 border border-red-200 rounded-lg p-3 space-y-2">
+                      <div className="flex items-start gap-2">
+                        <i className="fa-solid fa-circle-exclamation mt-0.5 shrink-0" />
+                        <span>{errorText}</span>
+                      </div>
+                      {unauthorizedDomainHost && (
+                        <div className="bg-white border border-red-200 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2 text-[#0F294A]">
+                          <span className="font-en font-semibold text-[11px] break-all">
+                            {unauthorizedDomainHost}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => copyLoginId(unauthorizedDomainHost)}
+                            className="px-2.5 py-1 bg-[#0F294A] text-white text-[11px] font-semibold rounded cursor-pointer shrink-0"
+                          >
+                            {copiedId ? (isMr ? 'कॉपी झाले' : 'Copied') : isMr ? 'डोमेन कॉपी करा' : 'Copy Domain'}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
 
