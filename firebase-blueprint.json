@@ -1,0 +1,251 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized platform administrator record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Dynamic product/service category tab displayed under the Buy section.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[a-z0-9\\-]+$" },
+        "description": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "order": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "order", "isActive", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Company product or digital/agricultural service offering.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "categoryName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "shortDesc": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "price": { "type": "number" },
+        "officerCommission": { "type": "number" },
+        "deliveryTime": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "features": { "type": "array" },
+        "imageKey": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "categoryId", "categoryName", "shortDesc", "description", "price", "officerCommission", "deliveryTime", "features", "isActive", "createdAt", "updatedAt"]
+    },
+    "ServiceUpdate": {
+      "title": "ServiceUpdate",
+      "description": "Real-time service and company update broadcast on the portal.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "summary", "category", "isActive", "createdAt", "updatedAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Editable portal information managed by admin.",
+      "type": "object",
+      "properties": {
+        "portalTitle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "heroHeadline": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "heroSubheadline": { "type": "string", "minLength": 1, "maxLength": 360 },
+        "supportPhone": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "supportEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "aboutText": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["portalTitle", "heroHeadline", "heroSubheadline", "supportPhone", "supportEmail", "aboutText", "updatedAt"]
+    },
+    "OfficerProfile": {
+      "title": "OfficerProfile",
+      "description": "Private Taluka Sales Officer record including email, wallet balance, and cumulative payout totals.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 15 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "taluka": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "officerCode": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "uid": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "walletBalance": { "type": "number" },
+        "totalEarned": { "type": "number" },
+        "totalPaid": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "phone", "district", "taluka", "officerCode", "uid", "walletBalance", "totalEarned", "totalPaid", "isActive", "createdAt", "updatedAt"]
+    },
+    "PublicRepresentative": {
+      "title": "PublicRepresentative",
+      "description": "Public directory entry showing assigned Taluka representative name and phone without private wallet or email data.",
+      "type": "object",
+      "properties": {
+        "officerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 15 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "taluka": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "officerCode": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["officerId", "name", "phone", "district", "taluka", "officerCode", "isActive", "updatedAt"]
+    },
+    "SaleRecord": {
+      "title": "SaleRecord",
+      "description": "Sale submitted by a Taluka Sales Officer awaiting admin approval for wallet credit.",
+      "type": "object",
+      "properties": {
+        "officerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "officerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "officerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "taluka": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "customerPhone": { "type": "string", "minLength": 10, "maxLength": 15 },
+        "quantity": { "type": "number" },
+        "saleAmount": { "type": "number" },
+        "commissionAmount": { "type": "number" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["officerId", "officerUid", "officerName", "district", "taluka", "productId", "productTitle", "customerName", "customerPhone", "quantity", "saleAmount", "commissionAmount", "notes", "status", "adminNote", "createdAt", "updatedAt"]
+    },
+    "SalaryPayout": {
+      "title": "SalaryPayout",
+      "description": "Audit log entry created when admin pays salary and resets an officer wallet to zero.",
+      "type": "object",
+      "properties": {
+        "officerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "officerUid": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "officerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "taluka": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "amountPaid": { "type": "number" },
+        "paymentReference": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "note": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["officerId", "officerUid", "officerName", "district", "taluka", "amountPaid", "paymentReference", "note", "createdAt"]
+    },
+    "CustomerOrder": {
+      "title": "CustomerOrder",
+      "description": "Private customer order record containing customer contact PII.",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string", "minLength": 4, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "categoryName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "amount": { "type": "number" },
+        "quantity": { "type": "number" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "customerPhone": { "type": "string", "minLength": 10, "maxLength": 15 },
+        "customerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "district": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "taluka": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "address": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "officerId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "officerUid": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "in_progress", "approved", "completed", "cancelled"] },
+        "statusNote": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderCode", "productId", "productTitle", "categoryName", "amount", "quantity", "customerName", "customerPhone", "customerUid", "district", "taluka", "address", "officerId", "officerUid", "status", "statusNote", "createdAt", "updatedAt"]
+    },
+    "OrderTracking": {
+      "title": "OrderTracking",
+      "description": "Publicly queryable by exact orderCode only (no list) containing non-PII status timeline.",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string", "minLength": 4, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "categoryName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "quantity": { "type": "number" },
+        "amount": { "type": "number" },
+        "district": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "taluka": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["pending", "in_progress", "approved", "completed", "cancelled"] },
+        "statusNote": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderCode", "productTitle", "categoryName", "quantity", "amount", "district", "taluka", "status", "statusNote", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin authorization records."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Publicly readable service/product tabs managed by admin."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable product and digital service catalog managed by admin."
+    },
+    "/updates/{updateId}": {
+      "schema": { "$ref": "#/entities/ServiceUpdate" },
+      "description": "Real-time announcements and service updates managed by admin."
+    },
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global portal metadata and content editable by admin."
+    },
+    "/officers/{officerId}": {
+      "schema": { "$ref": "#/entities/OfficerProfile" },
+      "description": "Private Taluka Sales Officer records and wallet balances."
+    },
+    "/public_representatives/{officerId}": {
+      "schema": { "$ref": "#/entities/PublicRepresentative" },
+      "description": "Public District/Taluka representative lookup directory (name & phone only)."
+    },
+    "/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/SaleRecord" },
+      "description": "Sales logged by officers pending admin approval for wallet credit."
+    },
+    "/salary_payouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/SalaryPayout" },
+      "description": "Salary payout logs when officer wallets are settled and reset."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CustomerOrder" },
+      "description": "Customer orders containing customer PII restricted to admin, owner, and assigned officer."
+    },
+    "/order_tracking/{orderCode}": {
+      "schema": { "$ref": "#/entities/OrderTracking" },
+      "description": "Non-PII order status tracking lookup strictly by exact orderCode."
+    }
+  }
+}
