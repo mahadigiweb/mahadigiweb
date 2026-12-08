@@ -138,6 +138,7 @@ export interface PortalState {
   inquiries: ServiceInquiry[];
   baseExecutiveCount: number;
   authorizedAdminEmails: string[];
+  adminPasswordHash: string;
 }
 
 export const TASK_TYPE_EN: Record<TaskType, string> = {
@@ -554,6 +555,18 @@ export async function hashOfficerPassword(password: string, loginId: string): Pr
     .join('');
 }
 
+export const DEFAULT_ADMIN_PASSWORD_HASH =
+  'c67c69812b5d57ebcd21194ac8b29b9f12b161338ba7b79094b07055824d2045';
+
+export async function hashAdminPassword(password: string): Promise<string> {
+  const payload = `ADMIN:${password}`;
+  const bytes = new TextEncoder().encode(payload);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 export const INITIAL_EXECUTIVES: Executive[] = [
   {
     id: 'exec_rahul',
@@ -756,6 +769,7 @@ export const INITIAL_PORTAL_STATE: PortalState = {
   inquiries: [],
   baseExecutiveCount: 345,
   authorizedAdminEmails: ['mydigiweb111@gmail.com'],
+  adminPasswordHash: DEFAULT_ADMIN_PASSWORD_HASH,
 };
 
 const STORAGE_KEY = 'maha_digiweb_portal_state_v2';
@@ -815,6 +829,7 @@ export function loadPortalState(): PortalState {
         Array.isArray(parsed.authorizedAdminEmails) && parsed.authorizedAdminEmails.length > 0
           ? parsed.authorizedAdminEmails
           : ['mydigiweb111@gmail.com'],
+      adminPasswordHash: parsed.adminPasswordHash || DEFAULT_ADMIN_PASSWORD_HASH,
     };
   } catch {
     return INITIAL_PORTAL_STATE;

@@ -16,6 +16,7 @@ import {
   DigitalDemo,
   Executive,
   generateOfficerLoginId,
+  hashAdminPassword,
   hashOfficerPassword,
   HeroSlide,
   INITIAL_PORTAL_STATE,
@@ -55,8 +56,9 @@ function DigiwebPortalApp() {
   // Listen to Firebase Google Auth session for Admin access
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (fbUser) => {
-      if (fbUser && fbUser.email) {
-        const lower = fbUser.email.toLowerCase();
+      const rawEmail = fbUser?.email || fbUser?.providerData?.[0]?.email || '';
+      if (fbUser && rawEmail) {
+        const lower = rawEmail.toLowerCase();
         const allowed = state.authorizedAdminEmails.map((em) => em.toLowerCase());
         if (allowed.includes(lower)) {
           setAdminUser({
@@ -64,10 +66,8 @@ function DigiwebPortalApp() {
             name: fbUser.displayName || 'Portal Admin',
             photoURL: fbUser.photoURL || undefined,
           });
-          return;
         }
       }
-      setAdminUser(null);
     });
     return () => unsub();
   }, [state.authorizedAdminEmails]);
@@ -442,6 +442,11 @@ function DigiwebPortalApp() {
     setState((prev) => ({ ...prev, authorizedAdminEmails: emails }));
   };
 
+  const handleResetAdminPortalPassword = async (newPassword: string) => {
+    const nextHash = await hashAdminPassword(newPassword);
+    setState((prev) => ({ ...prev, adminPasswordHash: nextHash }));
+  };
+
   const handleLogoutAdmin = async () => {
     try {
       await signOut(auth);
@@ -564,6 +569,7 @@ function DigiwebPortalApp() {
             lang={lang}
             executives={state.executives}
             authorizedAdminEmails={state.authorizedAdminEmails}
+            adminPasswordHash={state.adminPasswordHash}
             initialTab={loginDefaultTab}
             authNotice={authNotice}
             onLoginAsOfficer={(execId) => {
@@ -581,6 +587,7 @@ function DigiwebPortalApp() {
               setActiveView('admin');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+            onResetAdminPortalPassword={handleResetAdminPortalPassword}
           />
         )}
 
@@ -630,6 +637,7 @@ function DigiwebPortalApp() {
             onToggleOfficerActive={handleToggleOfficerActive}
             onAdminResetOfficerPassword={handleAdminResetOfficerPassword}
             onUpdateAuthorizedAdminEmails={handleUpdateAuthorizedAdminEmails}
+            onResetAdminPortalPassword={handleResetAdminPortalPassword}
             onLogoutAdmin={handleLogoutAdmin}
             onResetDemoData={handleResetDemoData}
             onSwitchView={switchView}

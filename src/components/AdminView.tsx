@@ -53,6 +53,7 @@ interface AdminViewProps {
   onToggleOfficerActive: (executiveId: string) => void;
   onAdminResetOfficerPassword: (executiveId: string, newPassword: string) => Promise<void>;
   onUpdateAuthorizedAdminEmails: (emails: string[]) => void;
+  onResetAdminPortalPassword: (newPassword: string) => Promise<void>;
   onLogoutAdmin: () => void;
   onResetDemoData: () => void;
   onSwitchView: (view: AppView) => void;
@@ -203,6 +204,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   onToggleOfficerActive,
   onAdminResetOfficerPassword,
   onUpdateAuthorizedAdminEmails,
+  onResetAdminPortalPassword,
   onLogoutAdmin,
   onResetDemoData,
   onSwitchView,
@@ -290,6 +292,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
   // Admin Google IDs & Reset State
   const [newAdminEmailInput, setNewAdminEmailInput] = useState('');
   const [adminResetBusy, setAdminResetBusy] = useState(false);
+  const [newAdminPortalPass, setNewAdminPortalPass] = useState('');
+  const [confirmAdminPortalPass, setConfirmAdminPortalPass] = useState('');
 
   const sortedSlides = useMemo(
     () => [...heroSlides].sort((a, b) => a.order - b.order),
@@ -3007,6 +3011,64 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     </button>
                   </div>
                 </div>
+
+                {/* Change Admin Portal Password */}
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (newAdminPortalPass.length < 6) {
+                      showBanner(
+                        isMr
+                          ? 'नवीन पासवर्ड किमान ६ अक्षरांचा असावा.'
+                          : 'Password must be at least 6 characters.'
+                      );
+                      return;
+                    }
+                    if (newAdminPortalPass !== confirmAdminPortalPass) {
+                      showBanner(
+                        isMr ? 'दोन्ही पासवर्ड जुळत नाहीत.' : 'Passwords do not match.'
+                      );
+                      return;
+                    }
+                    await onResetAdminPortalPassword(newAdminPortalPass);
+                    setNewAdminPortalPass('');
+                    setConfirmAdminPortalPass('');
+                    showBanner(
+                      isMr ? 'Admin पोर्टल पासवर्ड यशस्वीरित्या बदलला!' : 'Admin portal password updated!'
+                    );
+                  }}
+                  className="border-t border-[#E2E8F0] pt-4 space-y-2.5"
+                >
+                  <p className="text-xs font-bold text-[#0F294A]">
+                    {isMr ? 'Admin पोर्टल पासवर्ड बदला / रीसेट करा' : 'Change Admin Portal Password'}
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={newAdminPortalPass}
+                      onChange={(e) => setNewAdminPortalPass(e.target.value)}
+                      placeholder={isMr ? 'नवीन पासवर्ड (६+ अक्षरे)' : 'New password'}
+                      className="w-full px-3 py-2 text-xs font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                    />
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={confirmAdminPortalPass}
+                      onChange={(e) => setConfirmAdminPortalPass(e.target.value)}
+                      placeholder={isMr ? 'पासवर्ड पुष्टी करा' : 'Confirm password'}
+                      className="w-full px-3 py-2 text-xs font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-[#0F294A] hover:bg-[#173a66] text-white text-xs font-semibold rounded-lg cursor-pointer"
+                  >
+                    {isMr ? 'Admin पासवर्ड अपडेट करा' : 'Update Admin Password'}
+                  </button>
+                </form>
               </div>
 
               {/* Demo Reset */}

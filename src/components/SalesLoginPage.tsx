@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { sendPasswordResetEmail, signInWithPopup, signOut } from 'firebase/auth';
 import {
   Executive,
+  hashAdminPassword,
   hashOfficerPassword,
   Lang,
   MAHARASHTRA_DISTRICTS_LIST,
@@ -18,6 +19,7 @@ interface SalesLoginPageProps {
   lang: Lang;
   executives: Executive[];
   authorizedAdminEmails: string[];
+  adminPasswordHash: string;
   initialTab?: 'officer' | 'admin';
   authNotice?: string;
   onLoginAsOfficer: (executiveId: string) => void;
@@ -35,6 +37,7 @@ interface SalesLoginPageProps {
     newPassword: string
   ) => Promise<{ ok: boolean; message: string }>;
   onGoogleAdminAuthenticated: (user: AdminGoogleUser) => void;
+  onResetAdminPortalPassword: (newPassword: string) => Promise<void>;
 }
 
 type OfficerMode = 'login' | 'register' | 'reset';
@@ -43,12 +46,14 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
   lang,
   executives,
   authorizedAdminEmails,
+  adminPasswordHash,
   initialTab = 'officer',
   authNotice = '',
   onLoginAsOfficer,
   onRegisterOfficer,
   onResetOfficerPassword,
   onGoogleAdminAuthenticated,
+  onResetAdminPortalPassword,
 }) => {
   const isMr = lang === 'mr';
   const [roleTab, setRoleTab] = useState<'officer' | 'admin'>(initialTab);
@@ -82,10 +87,13 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
   const [resetNewPass, setResetNewPass] = useState('');
   const [resetConfirmPass, setResetConfirmPass] = useState('');
 
-  // Admin Google Login & Password Reset State
-  const [adminResetEmail, setAdminResetEmail] = useState(
-    authorizedAdminEmails[0] || 'mydigiweb111@gmail.com'
-  );
+  // Admin Login & Password Reset State
+  const [adminEmailInput, setAdminEmailInput] = useState('');
+  const [adminPasswordInput, setAdminPasswordInput] = useState('');
+  const [showAdminPass, setShowAdminPass] = useState(false);
+  const [adminResetEmail, setAdminResetEmail] = useState('');
+  const [adminResetNewPass, setAdminResetNewPass] = useState('');
+  const [adminResetConfirmPass, setAdminResetConfirmPass] = useState('');
   const [showAdminReset, setShowAdminReset] = useState(false);
 
   // Feedback State
@@ -298,14 +306,18 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
     setBusy(true);
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      const email = (result.user.email || '').toLowerCase();
+      const email = (
+        result.user.email ||
+        result.user.providerData?.[0]?.email ||
+        ''
+      ).toLowerCase();
       const allowed = authorizedAdminEmails.map((em) => em.toLowerCase());
 
       if (!email || !allowed.includes(email)) {
         await signOut(auth);
         setErrorText(
           isMr
-            ? `प्रवेश नाकारला: "${email || 'Unknown'}" हा अधिकृत Admin Google ID नाही. कृपया अधिकृत Admin Google खात्याने लॉगिन करा.`
+            ? `प्रवेश नाकारला: "${email || 'Unknown'}" हा अधिकृत Admin Google ID नाही.`
             : `Access denied for "${email}". Sign in with an authorized Admin Google account.`
         );
         return;
@@ -323,19 +335,27 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
           : '';
       if (code === 'auth/popup-closed-by-user') {
         setErrorText(
-          isMr ? 'Google साइन-इन पॉपअप बंद केले गेले.' : 'Google sign-in popup was closed.'
+          isMr
+            ? 'Google साइन-इन पॉपअप बंद केले गेले. तुम्ही खाली Google ID (ईमेल) व पासवर्ड वापरूनही लॉगिन करू शकता.'
+            : 'Google popup closed. You can also sign in using Email & Password below.'
         );
       } else if (code === 'auth/popup-blocked') {
         setErrorText(
           isMr
-            ? 'ब्राउझरने पॉपअप ब्लॉक केले आहे. कृपया पॉपअप परवानगी देऊन पुन्हा प्रयत्न करा.'
-            : 'Browser blocked the sign-in popup. Allow popups and try again.'
+            ? 'ब्राउझरने पॉपअप ब्लॉक केले आहे. कृपया खाली Google ID (ईमेल) व पासवर्डने लॉगिन करा.'
+            : 'Popup blocked by browser. Use Admin Email & Password below.'
+        );
+      } else if (code === 'auth/unauthorized-domain') {
+        setErrorText(
+          isMr
+            ? `हा डोमेन (${window.location.hostname}) Firebase मध्ये authorized नाही. कृपया खाली Admin ईमेल व पासवर्डने लॉगिन करा.`
+            : `Domain (${window.location.hostname}) is not authorized in Firebase. Sign in using Admin Email & Password below.`
         );
       } else {
         setErrorText(
           isMr
-            ? 'Google लॉगिन दरम्यान तांत्रिक अडचण आली. कृपया पुन्हा प्रयत्न करा.'
-            : 'Google Sign-In failed. Please try again.'
+            ? `Google पॉपअप लॉगिन उपलब्ध नाही (${code || 'popup-unavailable'}). कृपया खाली Admin Google ID (ईमेल) व पासवर्डने लॉगिन करा.`
+            : `Google Sign-In unavailable (${code || 'error'}). Sign in using Admin Email & Password below.`
         );
       }
     } finally {
@@ -343,8 +363,88 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
     }
   };
 
-  const handleAdminPasswordResetEmail = async (e: React.FormEvent) => {
+  const handleAdminEmailPasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    clearFeedback();
+    const cleanEmail = adminEmailInput.trim().toLowerCase();
+    if (!cleanEmail || !adminPasswordInput) {
+      setErrorText(
+        isMr ? 'कृपया Admin Google ID (ईमेल) आणि पासवर्ड टाका.' : 'Enter Admin email and password.'
+      );
+      return;
+    }
+
+    const allowed = authorizedAdminEmails.map((em) => em.toLowerCase());
+    if (!allowed.includes(cleanEmail)) {
+      setErrorText(
+        isMr
+          ? 'हा ईमेल अधिकृत Admin Google ID यादीत नाही.'
+          : 'This email is not in the authorized Admin list.'
+      );
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const computed = await hashAdminPassword(adminPasswordInput);
+      if (computed !== adminPasswordHash) {
+        setErrorText(
+          isMr
+            ? 'Admin पासवर्ड चुकीचा आहे! कृपया तपासा किंवा खालील "Admin पासवर्ड रीसेट" वापरा.'
+            : 'Incorrect Admin password. Check it or use Admin Password Reset below.'
+        );
+        return;
+      }
+
+      onGoogleAdminAuthenticated({
+        email: cleanEmail,
+        name: 'Portal Admin',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAdminPortalPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    clearFeedback();
+    const targetEmail = adminResetEmail.trim().toLowerCase();
+    const allowed = authorizedAdminEmails.map((em) => em.toLowerCase());
+    if (!targetEmail || !allowed.includes(targetEmail)) {
+      setErrorText(
+        isMr ? 'कृपया वैध व अधिकृत Admin Google ID (ईमेल) टाका.' : 'Enter an authorized Admin email.'
+      );
+      return;
+    }
+    if (adminResetNewPass.length < 6) {
+      setErrorText(
+        isMr ? 'नवीन पासवर्ड किमान ६ अक्षरांचा असावा.' : 'Password must be at least 6 characters.'
+      );
+      return;
+    }
+    if (adminResetNewPass !== adminResetConfirmPass) {
+      setErrorText(isMr ? 'दोन्ही पासवर्ड जुळत नाहीत.' : 'Passwords do not match.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await onResetAdminPortalPassword(adminResetNewPass);
+      setAdminEmailInput(targetEmail);
+      setAdminResetNewPass('');
+      setAdminResetConfirmPass('');
+      setShowAdminReset(false);
+      setSuccessText(
+        isMr
+          ? 'Admin पोर्टल पासवर्ड यशस्वीरित्या रीसेट केला! आता तुम्ही नवीन पासवर्डने लॉगिन करू शकता.'
+          : 'Admin portal password reset! Sign in with your new password.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSendGoogleResetEmail = async () => {
     clearFeedback();
     const targetEmail = adminResetEmail.trim().toLowerCase();
     if (!targetEmail) {
@@ -357,14 +457,14 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
       await sendPasswordResetEmail(auth, targetEmail);
       setSuccessText(
         isMr
-          ? `${targetEmail} वर पासवर्ड रीसेट लिंक पाठवली आहे. Google खात्याचा पासवर्ड बदलण्यासाठी खालील Google Account Recovery लिंकदेखील वापरू शकता.`
-          : `Password reset email sent to ${targetEmail}. You can also use Google Account Recovery below.`
+          ? `${targetEmail} वर पासवर्ड रीसेट लिंक पाठवली आहे.`
+          : `Password reset email sent to ${targetEmail}.`
       );
     } catch {
       setSuccessText(
         isMr
-          ? `Google ID (${targetEmail}) चा पासवर्ड बदलण्यासाठी खालील "Google Account Recovery" बटणावर क्लिक करा.`
-          : `Use the Google Account Recovery link below to reset your Google ID (${targetEmail}) password.`
+          ? 'Google खात्याचा पासवर्ड बदलण्यासाठी खालील "Google Account Recovery" लिंक वापरा.'
+          : 'Use the Google Account Recovery link below to reset your Google password.'
       );
     } finally {
       setBusy(false);
@@ -880,32 +980,23 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
                 )}
               </div>
             ) : (
-              /* ADMIN GOOGLE ID LOGIN & PASSWORD RESET */
+              /* ADMIN LOGIN (Google Sign-In + Admin Google ID & Password) & RESET */
               <div className="space-y-4">
-                <div className="bg-[#F6F8FB] border border-[#E2E8F0] rounded-xl p-5 space-y-3">
+                <div className="bg-[#F6F8FB] border border-[#E2E8F0] rounded-xl p-5 space-y-4">
                   <div className="flex items-center gap-3">
                     <div className="w-11 h-11 rounded-xl bg-[#0F294A] text-white flex items-center justify-center text-lg shrink-0">
-                      <i className="fa-brands fa-google" />
+                      <i className="fa-solid fa-shield-halved" />
                     </div>
                     <div>
                       <h2 className="text-base font-bold text-[#0F294A] font-khand">
-                        {isMr ? 'प्रशासक Google ID प्रमाणीकरण' : 'Admin Google ID Sign-In'}
+                        {isMr ? 'प्रशासक (Admin) लॉगिन' : 'Admin Portal Sign-In'}
                       </h2>
                       <p className="text-xs text-slate-600">
                         {isMr
-                          ? 'Admin डॅशबोर्डवर प्रवेश केवळ अधिकृत Google खात्याद्वारेच दिला जातो.'
-                          : 'Admin Dashboard is strictly protected via authorized Google ID.'}
+                          ? 'तुमच्या Google ID ने थेट साइन-इन करा किंवा Google ID व पासवर्ड वापरा.'
+                          : 'Sign in directly with Google or use your Admin Google ID & password.'}
                       </p>
                     </div>
-                  </div>
-
-                  <div className="text-xs bg-white border border-[#E2E8F0] rounded-lg px-3 py-2 flex items-center justify-between gap-2">
-                    <span className="text-slate-500">
-                      {isMr ? 'अधिकृत Admin Google ID:' : 'Authorized Admin Google ID:'}
-                    </span>
-                    <span className="font-en font-semibold text-[#0F294A] truncate">
-                      {authorizedAdminEmails[0] || 'mydigiweb111@gmail.com'}
-                    </span>
                   </div>
 
                   {errorText && (
@@ -939,6 +1030,60 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
                         : 'Sign in with Google ID'}
                     </span>
                   </button>
+
+                  <div className="relative flex items-center py-1">
+                    <div className="flex-grow border-t border-[#E2E8F0]" />
+                    <span className="shrink mx-3 text-[11px] font-semibold text-slate-400">
+                      {isMr ? 'किंवा ईमेल व पासवर्डने लॉगिन' : 'OR EMAIL & PASSWORD'}
+                    </span>
+                    <div className="flex-grow border-t border-[#E2E8F0]" />
+                  </div>
+
+                  <form onSubmit={handleAdminEmailPasswordLogin} className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                        {isMr ? 'Admin Google ID (ईमेल)' : 'Admin Google ID (Email)'}
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={adminEmailInput}
+                        onChange={(e) => setAdminEmailInput(e.target.value)}
+                        placeholder="admin@gmail.com"
+                        className="w-full px-3.5 py-2.5 text-sm font-en bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#1E74C5]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                        {isMr ? 'Admin पासवर्ड' : 'Admin Password'}
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showAdminPass ? 'text' : 'password'}
+                          required
+                          value={adminPasswordInput}
+                          onChange={(e) => setAdminPasswordInput(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full px-3.5 py-2.5 pr-10 text-sm font-en bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#1E74C5]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowAdminPass((v) => !v)}
+                          aria-label="Toggle admin password visibility"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0F294A] cursor-pointer"
+                        >
+                          <i className={`fa-solid ${showAdminPass ? 'fa-eye-slash' : 'fa-eye'} text-xs`} />
+                        </button>
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="w-full py-2.5 bg-[#F26A1B] hover:bg-[#d95b12] disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                    >
+                      {isMr ? 'Admin डॅशबोर्ड उघडा' : 'Open Admin Dashboard'}
+                    </button>
+                  </form>
                 </div>
 
                 {/* Admin Password Reset / Google Account Recovery */}
@@ -958,26 +1103,55 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
                   </button>
 
                   {showAdminReset && (
-                    <form onSubmit={handleAdminPasswordResetEmail} className="mt-3 pt-3 border-t border-[#E2E8F0] space-y-3">
-                      <p className="text-[11px] text-slate-600">
-                        {isMr
-                          ? 'Admin खात्याचा पासवर्ड रीसेट करण्यासाठी ईमेलवर रीसेट लिंक पाठवा किंवा थेट Google Account Recovery वापरा.'
-                          : 'Send a reset link to your Admin email or open Google Account Recovery.'}
-                      </p>
-                      <div className="flex flex-col sm:flex-row gap-2">
+                    <form onSubmit={handleAdminPortalPasswordReset} className="mt-3 pt-3 border-t border-[#E2E8F0] space-y-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#0F294A] mb-1">
+                          {isMr ? 'अधिकृत Admin Google ID (ईमेल)' : 'Authorized Admin Email'}
+                        </label>
                         <input
                           type="email"
                           required
                           value={adminResetEmail}
                           onChange={(e) => setAdminResetEmail(e.target.value)}
-                          className="flex-1 px-3 py-2 text-xs font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                          placeholder="admin@gmail.com"
+                          className="w-full px-3 py-2 text-xs font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
                         />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="password"
+                          required
+                          minLength={6}
+                          value={adminResetNewPass}
+                          onChange={(e) => setAdminResetNewPass(e.target.value)}
+                          placeholder={isMr ? 'नवीन पासवर्ड (६+ अक्षरे)' : 'New password'}
+                          className="w-full px-3 py-2 text-xs font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                        />
+                        <input
+                          type="password"
+                          required
+                          minLength={6}
+                          value={adminResetConfirmPass}
+                          onChange={(e) => setAdminResetConfirmPass(e.target.value)}
+                          placeholder={isMr ? 'पासवर्ड पुष्टी करा' : 'Confirm password'}
+                          className="w-full px-3 py-2 text-xs font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="submit"
                           disabled={busy}
-                          className="px-4 py-2 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
+                          className="px-4 py-2 bg-[#0F294A] hover:bg-[#173a66] text-white text-xs font-semibold rounded-lg cursor-pointer"
                         >
-                          {isMr ? 'रीसेट लिंक पाठवा' : 'Send Reset Link'}
+                          {isMr ? 'पोर्टल पासवर्ड रीसेट करा' : 'Reset Portal Password'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={handleSendGoogleResetEmail}
+                          className="px-3 py-2 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-xs font-semibold rounded-lg cursor-pointer"
+                        >
+                          {isMr ? 'ईमेल रीसेट लिंक पाठवा' : 'Send Reset Email'}
                         </button>
                       </div>
                       <a
