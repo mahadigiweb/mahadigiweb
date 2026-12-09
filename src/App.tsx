@@ -29,6 +29,9 @@ import {
   ServiceInquiry,
   TaskType,
   WorkLogEntry,
+  calculateOfficerCommission,
+  formatWhatsAppHref,
+  getWorkCommission,
 } from './data/digiwebStore';
 import { ADMIN_EMAIL, auth, googleProvider } from './lib/firebase';
 import {
@@ -74,6 +77,8 @@ function DigiwebPortalApp() {
     () => loadPortalState().executives[0]?.id || 'exec_rahul'
   );
   const [loggedInOfficerId, setLoggedInOfficerId] = useState<string | null>(null);
+  const loggedInOfficerIdRef = useRef<string | null>(null);
+  loggedInOfficerIdRef.current = loggedInOfficerId;
   const [adminUser, setAdminUser] = useState<AdminGoogleUser | null>(null);
   const [firebaseCloudAdmin, setFirebaseCloudAdmin] = useState(false);
   const [loginDefaultTab, setLoginDefaultTab] = useState<'officer' | 'admin'>('officer');
@@ -121,6 +126,10 @@ function DigiwebPortalApp() {
   // 2. Listen to Firebase Google Auth session for Admin Cloud Authority
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (fbUser) => {
+      if (loggedInOfficerIdRef.current) {
+        setFirebaseCloudAdmin(false);
+        return;
+      }
       const rawEmail = fbUser?.email || fbUser?.providerData?.[0]?.email || '';
       if (fbUser && rawEmail && fbUser.emailVerified !== false) {
         const lower = rawEmail.toLowerCase();
@@ -218,6 +227,17 @@ function DigiwebPortalApp() {
     state.executives[0];
 
   const switchView = (view: AppView) => {
+    if (view === 'admin' && loggedInOfficerId && !adminUser) {
+      setAuthNotice(
+        lang === 'mr'
+          ? 'सेल्स मॅनेजर प्रवेश केवळ स्वतःच्या डॅशबोर्डपुरता मर्यादित आहे. Admin डॅशबोर्ड उघडता येणार नाही.'
+          : 'Sales Officer sessions cannot access the Admin portal.'
+      );
+      setActiveView('officer');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     if (view === 'admin' && !adminUser) {
       setLoginDefaultTab('admin');
       setAuthNotice(
@@ -356,6 +376,7 @@ function DigiwebPortalApp() {
       district: entry.district,
       clientName: entry.clientName,
       amount: entry.amount,
+      commissionAmount: calculateOfficerCommission(entry.amount),
       proofNote: entry.proofNote,
       status: 'Pending',
       rejectionReason: '',
@@ -379,15 +400,16 @@ function DigiwebPortalApp() {
       : undefined;
 
     if (!targetWork || targetWork.status !== 'Pending') return;
+    const commission = getWorkCommission(targetWork);
 
     setState((prev) => ({
       ...prev,
       workLogs: prev.workLogs.map((w) =>
-        w.id === workId ? { ...w, status: 'Approved' } : w
+        w.id === workId ? { ...w, status: 'Approved', commissionAmount: commission } : w
       ),
       executives: prev.executives.map((ex) =>
         ex.id === targetWork.executiveId
-          ? { ...ex, payableBalance: ex.payableBalance + targetWork.amount }
+          ? { ...ex, payableBalance: ex.payableBalance + commission }
           : ex
       ),
     }));
@@ -763,6 +785,8 @@ function DigiwebPortalApp() {
 
   const pendingCount = state.workLogs.filter((w) => w.status === 'Pending').length;
   const isDashboard = activeView === 'admin' || activeView === 'officer';
+  const isPureOfficerSession = Boolean(loggedInOfficerId && !adminUser);
+  const whatsappHref = formatWhatsAppHref(state.brand.whatsappNumber);
 
   return (
     <div
@@ -847,6 +871,13 @@ function DigiwebPortalApp() {
             adminPasswordHash={state.adminPasswordHash}
             initialTab={loginDefaultTab}
             authNotice={authNotice}
+            officerLockedSession={
+              isPureOfficerSession
+                ? { loginId: activeOfficer.loginId, nameMr: activeOfficer.nameMr }
+                : null
+            }
+            onGoOfficerDashboard={() => switchView('officer')}
+            onLogoutOfficer={handleLogoutOfficer}
             onLoginAsOfficer={(execId, syncedExecutive) => {
               if (syncedExecutive) {
                 setState((prev) => ({
@@ -854,6 +885,9 @@ function DigiwebPortalApp() {
                   executives: mergeExecutivesById(prev.executives, [syncedExecutive]),
                 }));
               }
+              setAdminUser(null);
+              setFirebaseCloudAdmin(false);
+              void signOut(auth).catch(() => {});
               setLoggedInOfficerId(execId);
               setActiveOfficerId(execId);
               setAuthNotice('');
@@ -863,6 +897,7 @@ function DigiwebPortalApp() {
             onRegisterOfficer={handleRegisterOfficer}
             onResetOfficerPassword={handleResetOfficerPassword}
             onGoogleAdminAuthenticated={(user, viaFirebaseGoogle) => {
+              setLoggedInOfficerId(null);
               setAdminUser(user);
               if (viaFirebaseGoogle) {
                 setFirebaseCloudAdmin(true);
@@ -892,7 +927,7 @@ function DigiwebPortalApp() {
           />
         )}
 
-        {activeView === 'admin' && adminUser && (
+        {activeView === 'admin' && adminUser && !isPureOfficerSession && (
           <AdminView
             lang={lang}
             searchQuery={searchQuery}
@@ -978,16 +1013,33 @@ function DigiwebPortalApp() {
             >
               {lang === 'mr' ? 'सेल्स लॉगिन' : 'Sales Login'}
             </button>
-            <button
-              type="button"
-              onClick={() => switchView('admin')}
-              className="hover:text-[#0F294A] font-semibold cursor-pointer"
-            >
-              Admin
-            </button>
+            {!isPureOfficerSession && (
+              <button
+                type="button"
+                onClick={() => switchView('admin')}
+                className="hover:text-[#0F294A] font-semibold cursor-pointer"
+              >
+                Admin
+              </button>
+            )}
           </div>
         </div>
       </footer>
+
+      {!isDashboard && whatsappHref && (
+        <a
+          href={whatsappHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={lang === 'mr' ? 'WhatsApp वर संपर्क साधा' : 'Contact on WhatsApp'}
+          className="fixed right-4 bottom-20 lg:bottom-6 lg:right-6 z-40 inline-flex items-center gap-2.5 bg-[#25D366] hover:bg-[#1ebe5d] text-white font-semibold px-3.5 py-3 lg:px-4 lg:py-3 rounded-full shadow-lg border border-white/30 transition-transform hover:scale-105"
+        >
+          <i className="fa-brands fa-whatsapp text-2xl leading-none" />
+          <span className="hidden sm:inline text-xs sm:text-sm font-semibold whitespace-nowrap">
+            {lang === 'mr' ? 'WhatsApp संपर्क' : 'WhatsApp'}
+          </span>
+        </a>
+      )}
 
       <BookServiceModal
         isOpen={bookModalOpen}

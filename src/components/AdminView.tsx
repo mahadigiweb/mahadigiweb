@@ -13,6 +13,7 @@ import {
   PricingPackage,
   TASK_TYPE_EN,
   WorkLogEntry,
+  getWorkCommission,
 } from '../data/digiwebStore';
 import { auth } from '../lib/firebase';
 import { AdminGoogleUser } from './SalesLoginPage';
@@ -342,13 +343,19 @@ export const AdminView: React.FC<AdminViewProps> = ({
   }, [pendingLogs, executives, searchQuery]);
 
   const districtStats = useMemo(() => {
-    const map: Record<string, { tasks: number; approvedValue: number; pendingValue: number }> = {};
+    const map: Record<
+      string,
+      { tasks: number; approvedValue: number; approvedCommission: number; pendingValue: number }
+    > = {};
     for (const w of workLogs) {
       if (!map[w.district]) {
-        map[w.district] = { tasks: 0, approvedValue: 0, pendingValue: 0 };
+        map[w.district] = { tasks: 0, approvedValue: 0, approvedCommission: 0, pendingValue: 0 };
       }
       map[w.district].tasks += 1;
-      if (w.status === 'Approved') map[w.district].approvedValue += w.amount;
+      if (w.status === 'Approved') {
+        map[w.district].approvedValue += w.amount;
+        map[w.district].approvedCommission += getWorkCommission(w);
+      }
       if (w.status === 'Pending') map[w.district].pendingValue += w.amount;
     }
     return Object.entries(map);
@@ -358,10 +365,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const handleConfirmApprove = (w: WorkLogEntry) => {
     onApproveWork(w.id);
     const ex = executives.find((e) => e.id === w.executiveId);
+    const commission = getWorkCommission(w);
     showBanner(
       isMr
-        ? `${ex?.nameMr || ''} यांचे काम मंजूर केले! ₹${w.amount.toLocaleString('en-IN')} देय पगारात जमा झाले.`
-        : `Approved ${w.id}! ₹${w.amount.toLocaleString('en-IN')} credited to ${ex?.nameEn || 'officer'}.`
+        ? `${ex?.nameMr || ''} यांचे काम मंजूर केले! विक्री ₹${w.amount.toLocaleString('en-IN')} चे १०% कमिशन (₹${commission.toLocaleString('en-IN')}) देय पगारात जमा झाले.`
+        : `Approved ${w.id}! 10% commission (₹${commission.toLocaleString('en-IN')} on ₹${w.amount.toLocaleString('en-IN')} sale) credited to ${ex?.nameEn || 'officer'}.`
     );
   };
 
@@ -1086,8 +1094,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     </h2>
                     <p className="text-xs text-slate-500">
                       {isMr
-                        ? 'मंजूर केल्यास रक्कम तात्काळ ऑफिसरच्या देय पगारात जमा होते.'
-                        : 'Approving credits the amount directly to the officer payable balance.'}
+                        ? 'मंजूर केल्यास विक्री रकमेच्या १०% कमिशन ऑफिसरच्या देय पगारात जमा होते.'
+                        : 'Approving credits 10% of the product sale amount to the officer payable balance.'}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1129,7 +1137,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             <th className="py-3 px-3 font-semibold">{isMr ? 'जिल्हा' : 'District'}</th>
                             <th className="py-3 px-3 font-semibold">{isMr ? 'कामाचा प्रकार' : 'Task Type'}</th>
                             <th className="py-3 px-3 font-semibold text-right">
-                              {isMr ? 'रक्कम' : 'Amount'}
+                              {isMr ? '१०% देय / विक्री' : '10% Credit / Sale'}
                             </th>
                             <th className="py-3 px-3 font-semibold">{isMr ? 'पुरावा' : 'Proof'}</th>
                             <th className="py-3 px-4 font-semibold text-right">
@@ -1140,6 +1148,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         <tbody className="divide-y divide-[#E2E8F0]">
                           {filteredPendingLogs.map((w) => {
                             const exec = executives.find((e) => e.id === w.executiveId);
+                            const commission = getWorkCommission(w);
                             return (
                               <tr key={w.id} className="hover:bg-[#F6F8FB]/70">
                                 <td className="py-3.5 px-4">
@@ -1161,8 +1170,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     {w.clientName}
                                   </p>
                                 </td>
-                                <td className="py-3.5 px-3 text-right font-num font-bold text-[#0F294A] whitespace-nowrap">
-                                  ₹{w.amount.toLocaleString('en-IN')}
+                                <td className="py-3.5 px-3 text-right whitespace-nowrap">
+                                  <p className="font-num font-bold text-[#15803d]">
+                                    ₹{commission.toLocaleString('en-IN')}
+                                  </p>
+                                  <p className="text-[11px] font-num text-slate-500">
+                                    {isMr ? 'विक्री:' : 'Sale:'} ₹{w.amount.toLocaleString('en-IN')}
+                                  </p>
                                 </td>
                                 <td className="py-3.5 px-3">
                                   <span className="inline-flex items-center gap-1 text-xs text-slate-700">
@@ -1202,6 +1216,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     <div className="md:hidden divide-y divide-[#E2E8F0]">
                       {filteredPendingLogs.map((w) => {
                         const exec = executives.find((e) => e.id === w.executiveId);
+                        const commission = getWorkCommission(w);
                         return (
                           <div key={w.id} className="p-4 space-y-3">
                             <div className="flex items-start justify-between gap-2">
@@ -1213,9 +1228,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   {w.district} · <span className="font-num">{w.workDate}</span>
                                 </p>
                               </div>
-                              <span className="text-base font-bold font-num text-[#0F294A]">
-                                ₹{w.amount.toLocaleString('en-IN')}
-                              </span>
+                              <div className="text-right font-num">
+                                <span className="text-base font-bold text-[#15803d] block">
+                                  +₹{commission.toLocaleString('en-IN')} (10%)
+                                </span>
+                                <span className="text-[11px] text-slate-500">
+                                  {isMr ? 'विक्री:' : 'Sale:'} ₹{w.amount.toLocaleString('en-IN')}
+                                </span>
+                              </div>
                             </div>
 
                             <div className="bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg p-2.5 text-xs">
@@ -1507,13 +1527,38 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     </div>
                   </div>
 
+                  <div className="md:col-span-2 bg-[#F0FDF4] border border-[#22C55E]/30 rounded-xl p-4">
+                    <label className="block text-xs font-bold text-[#0F294A] mb-1">
+                      <i className="fa-brands fa-whatsapp text-[#25D366] text-sm mr-1.5" />
+                      {isMr
+                        ? 'WhatsApp संपर्क क्रमांक (वेबसाईटवरील Floating WhatsApp आयकॉनसाठी)'
+                        : 'WhatsApp Contact Number (Floating Contact Button)'}
+                    </label>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <input
+                        type="tel"
+                        value={brandDraft.whatsappNumber}
+                        onChange={(e) =>
+                          setBrandDraft({ ...brandDraft, whatsappNumber: e.target.value })
+                        }
+                        placeholder="919876543210"
+                        className="flex-1 px-3 py-2 text-sm font-num bg-white border border-[#E2E8F0] rounded-lg"
+                      />
+                      <span className="text-[11px] text-slate-600 shrink-0">
+                        {isMr
+                          ? 'देश कोडसह नंबर टाका (उदा. 919876543210)'
+                          : 'Include country code (e.g. 919876543210)'}
+                      </span>
+                    </div>
+                  </div>
+
                   <div className="md:col-span-2 flex justify-end pt-2">
                     <button
                       type="submit"
                       className="min-h-[44px] w-full sm:w-auto px-5 py-2.5 bg-[#F26A1B] hover:bg-[#d95b12] text-white text-xs sm:text-sm font-semibold rounded-lg cursor-pointer"
                     >
                       <i className="fa-solid fa-floppy-disk mr-1.5" />
-                      {isMr ? 'लोगो व नाव जतन करा' : 'Save Brand Logo & Title'}
+                      {isMr ? 'लोगो, नाव व WhatsApp नंबर जतन करा' : 'Save Brand & WhatsApp Settings'}
                     </button>
                   </div>
                 </form>
@@ -2034,16 +2079,29 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       />
                     </div>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#0F294A] mb-1">
-                      {isMr ? 'थोडक्यात वर्णन (मराठी)' : 'Short Description (MR)'}
-                    </label>
-                    <input
-                      type="text"
-                      value={pkgForm.descMr}
-                      onChange={(e) => setPkgForm({ ...pkgForm, descMr: e.target.value })}
-                      className="w-full px-3 py-2 text-sm bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                        {isMr ? 'थोडक्यात वर्णन (मराठी)' : 'Short Description (MR)'}
+                      </label>
+                      <input
+                        type="text"
+                        value={pkgForm.descMr}
+                        onChange={(e) => setPkgForm({ ...pkgForm, descMr: e.target.value })}
+                        className="w-full px-3 py-2 text-sm bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                        Short Description (EN)
+                      </label>
+                      <input
+                        type="text"
+                        value={pkgForm.descEn}
+                        onChange={(e) => setPkgForm({ ...pkgForm, descEn: e.target.value })}
+                        className="w-full px-3 py-2 text-sm font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                      />
+                    </div>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#0F294A] mb-1">
@@ -2092,7 +2150,20 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     {editingPkgId && (
                       <button
                         type="button"
-                        onClick={() => setEditingPkgId(null)}
+                        onClick={() => {
+                          setEditingPkgId(null);
+                          setPkgForm({
+                            nameMr: '',
+                            nameEn: '',
+                            priceMr: '₹९,९९९',
+                            priceEn: '₹9,999',
+                            descMr: '',
+                            descEn: '',
+                            featuresMrText: 'रिस्पॉन्सिव्ह डिझाईन\nमराठी व इंग्रजी सपोर्ट\n३ दिवसांत डिलिव्हरी',
+                            featuresEnText: 'Responsive design\nMarathi & English support\n3-day delivery',
+                            highlight: false,
+                          });
+                        }}
                         className="min-h-[44px] px-4 py-2.5 bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg cursor-pointer"
                       >
                         {isMr ? 'रद्द' : 'Cancel'}
@@ -2117,7 +2188,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </div>
                 <div className="divide-y divide-[#E2E8F0]">
                   {packages.map((pkg) => (
-                    <div key={pkg.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div
+                      key={pkg.id}
+                      className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        editingPkgId === pkg.id ? 'bg-[#EBF4FF]/40' : ''
+                      }`}
+                    >
                       <div>
                         <div className="flex items-center gap-2">
                           <p className="font-bold text-sm text-[#0F294A]">
@@ -2737,13 +2813,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     <tr>
                       <th className="py-3 px-4 font-semibold">{isMr ? 'ऑफिसर' : 'Executive'}</th>
                       <th className="py-3 px-4 font-semibold">{isMr ? 'काम व ग्राहक' : 'Task & Client'}</th>
-                      <th className="py-3 px-4 font-semibold text-right">{isMr ? 'रक्कम' : 'Amount'}</th>
+                      <th className="py-3 px-4 font-semibold text-right">
+                        {isMr ? '१०% देय / विक्री' : '10% Pay / Sale'}
+                      </th>
                       <th className="py-3 px-4 font-semibold">{isMr ? 'स्थिती / कृती' : 'Status / Action'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0]">
                     {workLogs.map((w) => {
                       const ex = executives.find((e) => e.id === w.executiveId);
+                      const commission = getWorkCommission(w);
                       return (
                         <tr key={w.id}>
                           <td className="py-3 px-4">
@@ -2758,8 +2837,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               {w.clientName} · {w.proofNote}
                             </p>
                           </td>
-                          <td className="py-3 px-4 text-right font-num font-bold">
-                            ₹{w.amount.toLocaleString('en-IN')}
+                          <td className="py-3 px-4 text-right">
+                            <p className="font-num font-bold text-[#15803d]">
+                              ₹{commission.toLocaleString('en-IN')}
+                            </p>
+                            <p className="text-[11px] font-num text-slate-500">
+                              {isMr ? 'विक्री:' : 'Sale:'} ₹{w.amount.toLocaleString('en-IN')}
+                            </p>
                           </td>
                           <td className="py-3 px-4">
                             {w.status === 'Pending' ? (
@@ -2799,6 +2883,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <div className="md:hidden divide-y divide-[#E2E8F0]">
                 {workLogs.map((w) => {
                   const ex = executives.find((e) => e.id === w.executiveId);
+                  const commission = getWorkCommission(w);
                   return (
                     <div key={w.id} className="p-4 space-y-2">
                       <div className="flex items-start justify-between gap-2">
@@ -2808,9 +2893,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             {w.district} · {w.workDate}
                           </p>
                         </div>
-                        <span className="font-bold font-num text-sm text-[#0F294A]">
-                          ₹{w.amount.toLocaleString('en-IN')}
-                        </span>
+                        <div className="text-right font-num">
+                          <span className="font-bold text-sm text-[#15803d] block">
+                            +₹{commission.toLocaleString('en-IN')} (10%)
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            {isMr ? 'विक्री:' : 'Sale:'} ₹{w.amount.toLocaleString('en-IN')}
+                          </span>
+                        </div>
                       </div>
                       <p className="text-xs font-semibold text-[#0F294A]">{w.taskType}</p>
                       <p className="text-xs text-slate-600">{w.clientName}</p>
@@ -2921,8 +3011,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     <tr>
                       <th className="py-3 px-3 sm:px-4 font-semibold">{isMr ? 'जिल्हा' : 'District'}</th>
                       <th className="py-3 px-3 sm:px-4 font-semibold text-right">{isMr ? 'नोंदी' : 'Tasks'}</th>
-                      <th className="py-3 px-3 sm:px-4 font-semibold text-right">{isMr ? 'मंजूर मूल्य' : 'Approved'}</th>
-                      <th className="py-3 px-3 sm:px-4 font-semibold text-right">{isMr ? 'प्रलंबित' : 'Pending'}</th>
+                      <th className="py-3 px-3 sm:px-4 font-semibold text-right">{isMr ? 'मंजूर विक्री' : 'Approved Sales'}</th>
+                      <th className="py-3 px-3 sm:px-4 font-semibold text-right">{isMr ? '१०% देय कमिशन' : '10% Commission'}</th>
+                      <th className="py-3 px-3 sm:px-4 font-semibold text-right">{isMr ? 'प्रलंबित विक्री' : 'Pending'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0]">
@@ -2930,8 +3021,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       <tr key={dist}>
                         <td className="py-3 px-3 sm:px-4 font-semibold text-[#0F294A]">{dist}</td>
                         <td className="py-3 px-3 sm:px-4 text-right font-num">{stat.tasks}</td>
-                        <td className="py-3 px-3 sm:px-4 text-right font-num font-bold text-[#22C55E]">
+                        <td className="py-3 px-3 sm:px-4 text-right font-num font-bold text-[#0F294A]">
                           ₹{stat.approvedValue.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3 px-3 sm:px-4 text-right font-num font-bold text-[#22C55E]">
+                          ₹{stat.approvedCommission.toLocaleString('en-IN')}
                         </td>
                         <td className="py-3 px-3 sm:px-4 text-right font-num font-semibold text-[#F59E0B]">
                           ₹{stat.pendingValue.toLocaleString('en-IN')}

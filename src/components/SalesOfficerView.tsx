@@ -9,6 +9,8 @@ import {
   TaskStatus,
   TaskType,
   WorkLogEntry,
+  calculateOfficerCommission,
+  getWorkCommission,
 } from '../data/digiwebStore';
 
 interface SalesOfficerViewProps {
@@ -129,6 +131,7 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
     e.preventDefault();
     const numericAmount = Math.max(0, Number(amount) || 0);
     if (!clientName.trim() || numericAmount <= 0 || !proofNote.trim()) return;
+    const expectedCommission = calculateOfficerCommission(numericAmount);
 
     onSubmitWork({
       executiveId: activeOfficer.id,
@@ -142,13 +145,13 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
 
     setClientName('');
     setProofNote('');
-    setAmount('1500');
+    setAmount('2000');
     setSubmitBanner(
       isMr
-        ? 'तुमचे काम यशस्वीरित्या नोंदवले गेले! Admin मंजुरीसाठी Pending क्युमध्ये पाठवले आहे.'
-        : 'Work submitted successfully! Queued as Pending for Admin approval.'
+        ? `काम नोंदवले! विक्री ₹${numericAmount.toLocaleString('en-IN')} चे १०% कमिशन (₹${expectedCommission.toLocaleString('en-IN')}) Admin मंजुरीनंतर जमा होईल.`
+        : `Work submitted! 10% commission (₹${expectedCommission.toLocaleString('en-IN')}) on ₹${numericAmount.toLocaleString('en-IN')} sale will credit upon Admin approval.`
     );
-    setTimeout(() => setSubmitBanner(''), 5000);
+    setTimeout(() => setSubmitBanner(''), 5500);
   };
 
   const renderStatusBadge = (status: TaskStatus) => {
@@ -322,8 +325,8 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
               </h1>
               <p className="text-xs text-slate-500 mt-0.5">
                 {isMr
-                  ? 'प्रलंबित कामे Admin मंजुरीनंतर चालू देय पगारात जमा होतात.'
-                  : 'Approved tasks credit directly to your Payable Balance until monthly payroll reset.'}
+                  ? 'विक्री केलेल्या उत्पादनाच्या रकमेच्या १०% पगार/कमिशन Admin मंजुरीनंतर जमा होते.'
+                  : '10% of approved product sales credits directly to your Payable Balance until monthly payroll reset.'}
               </p>
             </div>
 
@@ -542,7 +545,7 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-[#0F294A] mb-1">
-                    {isMr ? 'देय रक्कम / ऑर्डर मूल्य (₹)' : 'Amount / Value (₹)'}
+                    {isMr ? 'विक्री केलेल्या उत्पादनाची रक्कम (₹)' : 'Sold Product Amount (₹)'}
                   </label>
                   <input
                     type="number"
@@ -568,10 +571,32 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
                   />
                 </div>
 
-                <div className="sm:col-span-2 lg:col-span-3 flex justify-end pt-1">
+                <div className="sm:col-span-2 lg:col-span-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                  <div className="bg-[#DCFCE7]/60 border border-[#22C55E]/35 rounded-lg px-3.5 py-2 text-xs text-[#0F294A] flex items-center gap-2">
+                    <i className="fa-solid fa-percent text-[#16A34A]" />
+                    <span>
+                      {isMr ? (
+                        <>
+                          विक्री: <strong className="font-num">₹{(Number(amount) || 0).toLocaleString('en-IN')}</strong>{' '}
+                          → तुमचा १०% पगार / कमिशन:{' '}
+                          <strong className="font-num text-[#15803d] text-sm">
+                            ₹{calculateOfficerCommission(Number(amount) || 0).toLocaleString('en-IN')}
+                          </strong>
+                        </>
+                      ) : (
+                        <>
+                          Sale: <strong className="font-num">₹{(Number(amount) || 0).toLocaleString('en-IN')}</strong>{' '}
+                          → Your 10% Commission:{' '}
+                          <strong className="font-num text-[#15803d] text-sm">
+                            ₹{calculateOfficerCommission(Number(amount) || 0).toLocaleString('en-IN')}
+                          </strong>
+                        </>
+                      )}
+                    </span>
+                  </div>
                   <button
                     type="submit"
-                    className="min-h-[46px] w-full sm:w-auto px-6 py-2.5 bg-[#F26A1B] hover:bg-[#d95b12] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-2"
+                    className="min-h-[46px] w-full sm:w-auto px-6 py-2.5 bg-[#F26A1B] hover:bg-[#d95b12] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-2 shrink-0"
                   >
                     <i className="fa-solid fa-paper-plane" />
                     <span>{isMr ? 'काम मंजुरीसाठी पाठवा' : 'Submit Work for Approval'}</span>
@@ -626,66 +651,83 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
                           <th className="py-3 px-4 font-semibold">{isMr ? 'दिनांक / ID' : 'Date / ID'}</th>
                           <th className="py-3 px-4 font-semibold">{isMr ? 'कामाचा प्रकार व ग्राहक' : 'Task & Client'}</th>
                           <th className="py-3 px-4 font-semibold">{isMr ? 'जिल्हा व पुरावा' : 'District & Proof'}</th>
-                          <th className="py-3 px-4 font-semibold text-right">{isMr ? 'रक्कम (₹)' : 'Amount'}</th>
+                          <th className="py-3 px-4 font-semibold text-right">
+                            {isMr ? '१०% पगार / विक्री' : '10% Pay / Sale'}
+                          </th>
                           <th className="py-3 px-4 font-semibold">{isMr ? 'स्थिती' : 'Status'}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#E2E8F0]">
-                        {filteredLogs.map((row) => (
-                          <tr key={row.id} className="hover:bg-[#F6F8FB]/70">
-                            <td className="py-3 px-4 whitespace-nowrap">
-                              <p className="text-xs font-num font-semibold text-[#0F294A]">{row.id}</p>
-                              <p className="text-[11px] font-num text-slate-500">{row.workDate}</p>
-                            </td>
-                            <td className="py-3 px-4">
-                              <p className="font-semibold text-[#0F294A]">
-                                {isMr ? row.taskType : TASK_TYPE_EN[row.taskType]}
-                              </p>
-                              <p className="text-xs text-slate-600">{row.clientName}</p>
-                              {row.rejectionReason && (
-                                <p className="text-[11px] text-[#EF4444] mt-0.5">
-                                  {isMr ? 'कारण: ' : 'Reason: '}
-                                  {row.rejectionReason}
+                        {filteredLogs.map((row) => {
+                          const commission = getWorkCommission(row);
+                          return (
+                            <tr key={row.id} className="hover:bg-[#F6F8FB]/70">
+                              <td className="py-3 px-4 whitespace-nowrap">
+                                <p className="text-xs font-num font-semibold text-[#0F294A]">{row.id}</p>
+                                <p className="text-[11px] font-num text-slate-500">{row.workDate}</p>
+                              </td>
+                              <td className="py-3 px-4">
+                                <p className="font-semibold text-[#0F294A]">
+                                  {isMr ? row.taskType : TASK_TYPE_EN[row.taskType]}
                                 </p>
-                              )}
-                            </td>
-                            <td className="py-3 px-4 text-xs text-slate-600">
-                              <p className="font-semibold text-[#0F294A]">{row.district}</p>
-                              <p>{row.proofNote}</p>
-                            </td>
-                            <td className="py-3 px-4 text-right font-num font-bold text-[#0F294A]">
-                              ₹{row.amount.toLocaleString('en-IN')}
-                            </td>
-                            <td className="py-3 px-4 whitespace-nowrap">
-                              {renderStatusBadge(row.status)}
-                            </td>
-                          </tr>
-                        ))}
+                                <p className="text-xs text-slate-600">{row.clientName}</p>
+                                {row.rejectionReason && (
+                                  <p className="text-[11px] text-[#EF4444] mt-0.5">
+                                    {isMr ? 'कारण: ' : 'Reason: '}
+                                    {row.rejectionReason}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="py-3 px-4 text-xs text-slate-600">
+                                <p className="font-semibold text-[#0F294A]">{row.district}</p>
+                                <p>{row.proofNote}</p>
+                              </td>
+                              <td className="py-3 px-4 text-right whitespace-nowrap">
+                                <p className="font-num font-bold text-[#15803d]">
+                                  +₹{commission.toLocaleString('en-IN')}
+                                </p>
+                                <p className="text-[11px] font-num text-slate-500">
+                                  {isMr ? 'विक्री:' : 'Sale:'} ₹{row.amount.toLocaleString('en-IN')}
+                                </p>
+                              </td>
+                              <td className="py-3 px-4 whitespace-nowrap">
+                                {renderStatusBadge(row.status)}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
 
                   {/* Mobile Card List */}
                   <div className="md:hidden divide-y divide-[#E2E8F0]">
-                    {filteredLogs.map((row) => (
-                      <div key={row.id} className="p-4 space-y-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="text-sm font-bold text-[#0F294A]">
-                              {isMr ? row.taskType : TASK_TYPE_EN[row.taskType]}
-                            </p>
-                            <p className="text-xs text-slate-500 font-num">
-                              {row.id} · {row.workDate} · {row.district}
-                            </p>
+                    {filteredLogs.map((row) => {
+                      const commission = getWorkCommission(row);
+                      return (
+                        <div key={row.id} className="p-4 space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="text-sm font-bold text-[#0F294A]">
+                                {isMr ? row.taskType : TASK_TYPE_EN[row.taskType]}
+                              </p>
+                              <p className="text-xs text-slate-500 font-num">
+                                {row.id} · {row.workDate} · {row.district}
+                              </p>
+                            </div>
+                            {renderStatusBadge(row.status)}
                           </div>
-                          {renderStatusBadge(row.status)}
-                        </div>
-                        <div className="flex items-center justify-between text-xs pt-1">
-                          <span className="text-slate-600 truncate max-w-[65%]">{row.clientName}</span>
-                          <span className="font-bold font-num text-sm text-[#0F294A]">
-                            ₹{row.amount.toLocaleString('en-IN')}
-                          </span>
-                        </div>
+                          <div className="flex items-center justify-between text-xs pt-1">
+                            <span className="text-slate-600 truncate max-w-[55%]">{row.clientName}</span>
+                            <div className="text-right font-num">
+                              <span className="font-bold text-sm text-[#15803d] block">
+                                +₹{commission.toLocaleString('en-IN')} (10%)
+                              </span>
+                              <span className="text-[11px] text-slate-500">
+                                {isMr ? 'विक्री:' : 'Sale:'} ₹{row.amount.toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                          </div>
                         {row.rejectionReason && (
                           <p className="text-[11px] text-[#EF4444] bg-red-50 px-2.5 py-1.5 rounded-lg">
                             {isMr ? 'कारण: ' : 'Reason: '}
@@ -693,7 +735,8 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
                           </p>
                         )}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </>
               )}

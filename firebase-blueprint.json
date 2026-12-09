@@ -212,6 +212,7 @@
         "subtitleEn": { "type": "string", "minLength": 1, "maxLength": 140 },
         "logoUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
         "logoIcon": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "whatsappNumber": { "type": "string", "minLength": 0, "maxLength": 24 },
         "baseExecutiveCount": { "type": "number" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -365,6 +366,7 @@
         "district": { "type": "string", "minLength": 1, "maxLength": 60 },
         "clientName": { "type": "string", "minLength": 1, "maxLength": 140 },
         "amount": { "type": "number" },
+        "commissionAmount": { "type": "number" },
         "proofNote": { "type": "string", "minLength": 0, "maxLength": 300 },
         "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected"] },
         "rejectionReason": { "type": "string", "minLength": 0, "maxLength": 300 },

@@ -36,6 +36,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const [desktopSearchOpen, setDesktopSearchOpen] = useState(false);
 
   const isDashboard = activeView === 'admin' || activeView === 'officer';
+  const isPureOfficerSession = isOfficerLoggedIn && !adminUser;
 
   const navPages: {
     id: AppView;
@@ -159,8 +160,8 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           {/* Right Controls (Desktop + Compact Mobile) */}
           <div className="flex items-center gap-2 shrink-0">
-            {/* Dashboard Pending Chip + Profile */}
-            {isDashboard && (
+            {/* Dashboard Pending Chip (Admin only) */}
+            {activeView === 'admin' && adminUser && (
               <button
                 type="button"
                 onClick={() => onChangeView('admin')}
@@ -208,37 +209,49 @@ export const TopBar: React.FC<TopBarProps> = ({
             {/* Desktop Dashboard Profile / Switchers */}
             {isDashboard ? (
               <div className="hidden sm:flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onChangeView(activeView === 'admin' ? 'officer' : 'admin')}
-                  className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-lg bg-[#F6F8FB] border border-[#E2E8F0] hover:border-[#1E74C5] transition-colors cursor-pointer"
-                >
-                  <span className="w-7 h-7 rounded-full bg-[#0F294A] text-white flex items-center justify-center text-xs">
-                    <i className={`fa-solid ${activeView === 'admin' ? 'fa-shield-halved' : 'fa-user-tie'}`} />
-                  </span>
-                  <div className="text-left leading-tight">
-                    <span className="text-xs font-bold text-[#0F294A] block">
-                      {activeView === 'admin'
-                        ? adminUser?.name?.split(' ')[0] || 'Admin'
-                        : isMr
-                        ? activeOfficer.nameMr.split(' ')[0]
-                        : activeOfficer.nameEn.split(' ')[0]}
+                {adminUser ? (
+                  <button
+                    type="button"
+                    onClick={() => onChangeView(activeView === 'admin' ? 'officer' : 'admin')}
+                    className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-lg bg-[#F6F8FB] border border-[#E2E8F0] hover:border-[#1E74C5] transition-colors cursor-pointer"
+                  >
+                    <span className="w-7 h-7 rounded-full bg-[#0F294A] text-white flex items-center justify-center text-xs">
+                      <i className={`fa-solid ${activeView === 'admin' ? 'fa-shield-halved' : 'fa-user-tie'}`} />
                     </span>
-                    <span className="text-[10px] text-slate-500 block">
-                      {activeView === 'admin'
-                        ? isMr
-                          ? 'ऑफिसर व्ह्यू पहा'
-                          : 'Switch to Officer'
-                        : adminUser
-                        ? isMr
+                    <div className="text-left leading-tight">
+                      <span className="text-xs font-bold text-[#0F294A] block">
+                        {activeView === 'admin'
+                          ? adminUser.name.split(' ')[0] || 'Admin'
+                          : isMr
+                          ? activeOfficer.nameMr.split(' ')[0]
+                          : activeOfficer.nameEn.split(' ')[0]}
+                      </span>
+                      <span className="text-[10px] text-slate-500 block">
+                        {activeView === 'admin'
+                          ? isMr
+                            ? 'ऑफिसर व्ह्यू पहा'
+                            : 'Switch to Officer'
+                          : isMr
                           ? 'Admin पहा'
-                          : 'Switch to Admin'
-                        : isMr
-                        ? 'Admin लॉगिन'
-                        : 'Admin Sign-In'}
+                          : 'Switch to Admin'}
+                      </span>
+                    </div>
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-lg bg-[#EBF4FF] border border-[#1E74C5]/25">
+                    <span className="w-7 h-7 rounded-full bg-[#1E74C5] text-white flex items-center justify-center text-xs">
+                      <i className="fa-solid fa-user-tie" />
                     </span>
+                    <div className="text-left leading-tight">
+                      <span className="text-xs font-bold text-[#0F294A] block">
+                        {isMr ? activeOfficer.nameMr.split(' ')[0] : activeOfficer.nameEn.split(' ')[0]}
+                      </span>
+                      <span className="text-[10px] font-en font-semibold text-[#1E74C5] block">
+                        {activeOfficer.loginId}
+                      </span>
+                    </div>
                   </div>
-                </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onChangeView('home')}
@@ -260,14 +273,16 @@ export const TopBar: React.FC<TopBarProps> = ({
                     <span className="font-en">{activeOfficer.loginId}</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => onChangeView('admin')}
-                  className="px-3 py-2 text-xs font-semibold text-[#0F294A] bg-[#F6F8FB] hover:bg-slate-200 border border-[#E2E8F0] rounded-lg transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5"
-                >
-                  <i className="fa-brands fa-google text-[#1E74C5]" />
-                  <span className="font-en">Admin</span>
-                </button>
+                {!isPureOfficerSession && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeView('admin')}
+                    className="px-3 py-2 text-xs font-semibold text-[#0F294A] bg-[#F6F8FB] hover:bg-slate-200 border border-[#E2E8F0] rounded-lg transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5"
+                  >
+                    <i className="fa-brands fa-google text-[#1E74C5]" />
+                    <span className="font-en">Admin</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onOpenBookModal}
@@ -334,7 +349,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className={`grid ${isPureOfficerSession ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
               <button
                 type="button"
                 onClick={() => handleMobileNav('officer')}
@@ -347,18 +362,20 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <i className="fa-solid fa-user-tie" />
                 <span>{isMr ? 'सेल्स ऑफिसर' : 'Sales Officer'}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => handleMobileNav('admin')}
-                className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 border cursor-pointer ${
-                  activeView === 'admin'
-                    ? 'bg-[#0F294A] text-white border-[#0F294A]'
-                    : 'bg-[#F6F8FB] text-[#0F294A] border-[#E2E8F0]'
-                }`}
-              >
-                <i className="fa-solid fa-shield-halved" />
-                <span>Admin ({pendingCount})</span>
-              </button>
+              {!isPureOfficerSession && (
+                <button
+                  type="button"
+                  onClick={() => handleMobileNav('admin')}
+                  className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 border cursor-pointer ${
+                    activeView === 'admin'
+                      ? 'bg-[#0F294A] text-white border-[#0F294A]'
+                      : 'bg-[#F6F8FB] text-[#0F294A] border-[#E2E8F0]'
+                  }`}
+                >
+                  <i className="fa-solid fa-shield-halved" />
+                  <span>Admin ({pendingCount})</span>
+                </button>
+              )}
             </div>
 
             {isDashboard ? (

@@ -211,13 +211,14 @@ service cloud.firestore {
     // --- Active Portal Sync Validation Blueprints ---
     function isValidPortalConfig(data) {
       return data.keys().hasAll(['titleMr', 'titleEn', 'subtitleMr', 'subtitleEn', 'logoUrl', 'logoIcon', 'baseExecutiveCount', 'updatedAt']) &&
-        data.keys().hasOnly(['titleMr', 'titleEn', 'subtitleMr', 'subtitleEn', 'logoUrl', 'logoIcon', 'baseExecutiveCount', 'updatedAt']) &&
+        data.keys().hasOnly(['titleMr', 'titleEn', 'subtitleMr', 'subtitleEn', 'logoUrl', 'logoIcon', 'baseExecutiveCount', 'whatsappNumber', 'updatedAt']) &&
         data.titleMr is string && data.titleMr.size() >= 1 && data.titleMr.size() <= 100 &&
         data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 100 &&
         data.subtitleMr is string && data.subtitleMr.size() >= 1 && data.subtitleMr.size() <= 140 &&
         data.subtitleEn is string && data.subtitleEn.size() >= 1 && data.subtitleEn.size() <= 140 &&
         data.logoUrl is string && data.logoUrl.size() <= 200000 &&
         data.logoIcon is string && data.logoIcon.size() >= 1 && data.logoIcon.size() <= 80 &&
+        (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 24)) &&
         data.baseExecutiveCount is number && data.baseExecutiveCount >= 0 && data.baseExecutiveCount <= 100000 &&
         data.updatedAt is timestamp;
     }
@@ -339,7 +340,7 @@ service cloud.firestore {
 
     function isValidPortalWorkLog(data) {
       return data.keys().hasAll(['id', 'executiveId', 'workDate', 'taskType', 'district', 'clientName', 'amount', 'proofNote', 'status', 'rejectionReason', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'executiveId', 'workDate', 'taskType', 'district', 'clientName', 'amount', 'proofNote', 'status', 'rejectionReason', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'executiveId', 'workDate', 'taskType', 'district', 'clientName', 'amount', 'commissionAmount', 'proofNote', 'status', 'rejectionReason', 'createdAt', 'updatedAt']) &&
         isValidId(data.id) &&
         isValidId(data.executiveId) &&
         data.workDate is string && data.workDate.size() >= 4 && data.workDate.size() <= 32 &&
@@ -347,6 +348,7 @@ service cloud.firestore {
         data.district is string && data.district.size() >= 1 && data.district.size() <= 60 &&
         data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 140 &&
         data.amount is number && data.amount >= 0 && data.amount <= 10000000 &&
+        (!('commissionAmount' in data) || (data.commissionAmount is number && data.commissionAmount >= 0 && data.commissionAmount <= data.amount)) &&
         data.proofNote is string && data.proofNote.size() <= 300 &&
         data.status in ['Pending', 'Approved', 'Rejected'] &&
         data.rejectionReason is string && data.rejectionReason.size() <= 300 &&

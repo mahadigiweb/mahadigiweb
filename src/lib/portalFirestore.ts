@@ -37,6 +37,7 @@ import {
   ServiceInquiry,
   TaskType,
   WorkLogEntry,
+  getWorkCommission,
   hashOfficerPassword,
 } from '../data/digiwebStore';
 import { ADMIN_EMAIL, db, handleFirestoreError, OperationType } from './firebase';
@@ -104,6 +105,7 @@ function buildWorkLogPayload(w: WorkLogEntry) {
     district: clampStr(w.district, 60, 'पुणे'),
     clientName: clampStr(w.clientName, 140, 'Client'),
     amount: Math.max(0, Math.min(10000000, Number(w.amount) || 0)),
+    commissionAmount: getWorkCommission(w),
     proofNote: clampStr(w.proofNote || '', 300),
     status: w.status,
     rejectionReason: clampStr(w.rejectionReason || '', 300),
@@ -127,6 +129,7 @@ export async function ensureSeededInFirestore(currentState: PortalState): Promis
       subtitleEn: clampStr(currentState.brand.subtitleEn, 140, INITIAL_BRAND.subtitleEn),
       logoUrl: clampStr(currentState.brand.logoUrl, 200000),
       logoIcon: clampStr(currentState.brand.logoIcon, 80, INITIAL_BRAND.logoIcon),
+      whatsappNumber: clampStr(currentState.brand.whatsappNumber, 24, INITIAL_BRAND.whatsappNumber),
       baseExecutiveCount: currentState.baseExecutiveCount ?? 345,
       updatedAt: serverTimestamp(),
     });
@@ -286,6 +289,8 @@ export function subscribePublicPortalData(
             subtitleEn: d.subtitleEn || INITIAL_BRAND.subtitleEn,
             logoUrl: typeof d.logoUrl === 'string' ? d.logoUrl : '',
             logoIcon: d.logoIcon || INITIAL_BRAND.logoIcon,
+            whatsappNumber:
+              typeof d.whatsappNumber === 'string' ? d.whatsappNumber : INITIAL_BRAND.whatsappNumber,
           },
           typeof d.baseExecutiveCount === 'number' ? d.baseExecutiveCount : 345
         );
@@ -470,6 +475,7 @@ export function subscribeAdminPortalData(callbacks: {
             district: v.district || '',
             clientName: v.clientName || '',
             amount: typeof v.amount === 'number' ? v.amount : 0,
+            commissionAmount: typeof v.commissionAmount === 'number' ? v.commissionAmount : undefined,
             proofNote: v.proofNote || '',
             status: v.status || 'Pending',
             rejectionReason: v.rejectionReason || undefined,
@@ -588,6 +594,7 @@ export function subscribeOfficerSessionData(
             district: v.district || '',
             clientName: v.clientName || '',
             amount: typeof v.amount === 'number' ? v.amount : 0,
+            commissionAmount: typeof v.commissionAmount === 'number' ? v.commissionAmount : undefined,
             proofNote: v.proofNote || '',
             status: v.status || 'Pending',
             rejectionReason: v.rejectionReason || undefined,
@@ -813,6 +820,7 @@ export async function saveBrandConfigToFirestore(
       subtitleEn: clampStr(brand.subtitleEn, 140, INITIAL_BRAND.subtitleEn),
       logoUrl: clampStr(brand.logoUrl, 200000),
       logoIcon: clampStr(brand.logoIcon, 80, INITIAL_BRAND.logoIcon),
+      whatsappNumber: clampStr(brand.whatsappNumber, 24, ''),
       baseExecutiveCount,
       updatedAt: serverTimestamp(),
     });
@@ -982,14 +990,16 @@ export async function syncDemosToFirestore(demos: DigitalDemo[]): Promise<void> 
 export async function approveWorkInFirestore(work: WorkLogEntry, exec: Executive): Promise<void> {
   const wid = toSafeId(work.id);
   const eid = toSafeId(exec.id);
+  const commission = getWorkCommission(work);
   try {
     const batch = writeBatch(db);
     batch.update(doc(db, 'portal_work_logs', wid), {
       status: 'Approved',
+      commissionAmount: commission,
       updatedAt: serverTimestamp(),
     });
     batch.update(doc(db, 'portal_executives', eid), {
-      payableBalance: exec.payableBalance + work.amount,
+      payableBalance: exec.payableBalance + commission,
       updatedAt: serverTimestamp(),
     });
     await batch.commit();

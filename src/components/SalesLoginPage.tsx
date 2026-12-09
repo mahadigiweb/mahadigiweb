@@ -27,6 +27,9 @@ interface SalesLoginPageProps {
   adminPasswordHash: string;
   initialTab?: 'officer' | 'admin';
   authNotice?: string;
+  officerLockedSession?: { loginId: string; nameMr: string } | null;
+  onGoOfficerDashboard?: () => void;
+  onLogoutOfficer?: () => void;
   onLoginAsOfficer: (executiveId: string, syncedExecutive?: Executive) => void;
   onRegisterOfficer: (data: {
     nameMr: string;
@@ -54,6 +57,9 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
   adminPasswordHash,
   initialTab = 'officer',
   authNotice = '',
+  officerLockedSession = null,
+  onGoOfficerDashboard,
+  onLogoutOfficer,
   onLoginAsOfficer,
   onRegisterOfficer,
   onResetOfficerPassword,
@@ -61,12 +67,14 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
   onResetAdminPortalPassword,
 }) => {
   const isMr = lang === 'mr';
-  const [roleTab, setRoleTab] = useState<'officer' | 'admin'>(initialTab);
+  const [roleTab, setRoleTab] = useState<'officer' | 'admin'>(
+    officerLockedSession ? 'officer' : initialTab
+  );
   const [officerMode, setOfficerMode] = useState<OfficerMode>('login');
 
   useEffect(() => {
-    setRoleTab(initialTab);
-  }, [initialTab]);
+    setRoleTab(officerLockedSession ? 'officer' : initialTab);
+  }, [initialTab, officerLockedSession]);
 
   // Officer Login State
   const [loginIdentifier, setLoginIdentifier] = useState(
@@ -546,8 +554,48 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
                 : 'Officers can register with auto-generated Login IDs; Admins authenticate via Google ID.'}
             </p>
 
+            {officerLockedSession && (
+              <div className="mb-5 bg-[#EBF4FF] border border-[#1E74C5]/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs text-[#0F294A] space-y-0.5">
+                  <p className="font-bold">
+                    <i className="fa-solid fa-user-shield text-[#1E74C5] mr-1.5" />
+                    {isMr
+                      ? `${officerLockedSession.nameMr} (${officerLockedSession.loginId}) सक्रिय सत्र`
+                      : `Signed in as ${officerLockedSession.loginId}`}
+                  </p>
+                  <p className="text-slate-600">
+                    {isMr
+                      ? 'सेल्स मॅनेजर प्रवेश केवळ स्वतःच्या डॅशबोर्डपुरता मर्यादित आहे.'
+                      : 'Sales Officer access is restricted strictly to your own dashboard.'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {onGoOfficerDashboard && (
+                    <button
+                      type="button"
+                      onClick={onGoOfficerDashboard}
+                      className="px-3 py-1.5 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-xs font-semibold rounded-lg cursor-pointer"
+                    >
+                      {isMr ? 'माझा डॅशबोर्ड' : 'My Dashboard'}
+                    </button>
+                  )}
+                  {onLogoutOfficer && (
+                    <button
+                      type="button"
+                      onClick={onLogoutOfficer}
+                      className="px-3 py-1.5 bg-white border border-red-200 text-[#EF4444] text-xs font-semibold rounded-lg cursor-pointer"
+                    >
+                      {isMr ? 'लॉगआउट' : 'Logout'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Primary Role Selector */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg mb-5">
+            <div
+              className={`grid ${officerLockedSession ? 'grid-cols-1' : 'grid-cols-2'} gap-1.5 p-1 bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg mb-5`}
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -563,21 +611,23 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
                 <i className="fa-solid fa-user-tie mr-1.5" />
                 {isMr ? 'सेल्स ऑफिसर' : 'Sales Officer'}
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setRoleTab('admin');
-                  clearFeedback();
-                }}
-                className={`py-2.5 text-xs sm:text-sm font-semibold rounded-md transition-colors cursor-pointer ${
-                  roleTab === 'admin'
-                    ? 'bg-[#0F294A] text-white'
-                    : 'text-slate-600 hover:text-[#0F294A]'
-                }`}
-              >
-                <i className="fa-brands fa-google mr-1.5" />
-                {isMr ? 'प्रशासक (Google Login)' : 'Admin (Google ID)'}
-              </button>
+              {!officerLockedSession && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRoleTab('admin');
+                    clearFeedback();
+                  }}
+                  className={`py-2.5 text-xs sm:text-sm font-semibold rounded-md transition-colors cursor-pointer ${
+                    roleTab === 'admin'
+                      ? 'bg-[#0F294A] text-white'
+                      : 'text-slate-600 hover:text-[#0F294A]'
+                  }`}
+                >
+                  <i className="fa-brands fa-google mr-1.5" />
+                  {isMr ? 'प्रशासक (Google Login)' : 'Admin (Google ID)'}
+                </button>
+              )}
             </div>
 
             {roleTab === 'officer' ? (
@@ -1299,18 +1349,20 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setRoleTab('admin');
-                clearFeedback();
-                handleGoogleAdminSignIn();
-              }}
-              className="mt-6 w-full py-3 px-4 bg-[#F26A1B] hover:bg-[#d95b12] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-2"
-            >
-              <i className="fa-brands fa-google" />
-              <span>{isMr ? 'Google ID ने Admin लॉगिन' : 'Admin Google Sign-In'}</span>
-            </button>
+            {!officerLockedSession && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRoleTab('admin');
+                  clearFeedback();
+                  handleGoogleAdminSignIn();
+                }}
+                className="mt-6 w-full py-3 px-4 bg-[#F26A1B] hover:bg-[#d95b12] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-2"
+              >
+                <i className="fa-brands fa-google" />
+                <span>{isMr ? 'Google ID ने Admin लॉगिन' : 'Admin Google Sign-In'}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

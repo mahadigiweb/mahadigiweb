@@ -24,6 +24,7 @@ export interface BrandSettings {
   subtitleEn: string;
   logoUrl: string;
   logoIcon: string;
+  whatsappNumber: string;
 }
 
 export interface HeroSlide {
@@ -100,10 +101,32 @@ export interface WorkLogEntry {
   district: string;
   clientName: string;
   amount: number;
+  commissionAmount?: number;
   proofNote: string;
   status: TaskStatus;
   rejectionReason?: string;
   createdAt: string;
+}
+
+export function calculateOfficerCommission(saleAmount: number): number {
+  const safe = Number(saleAmount) || 0;
+  return Math.max(0, Math.round(safe * 0.1));
+}
+
+export function getWorkCommission(
+  work: Pick<WorkLogEntry, 'amount' | 'commissionAmount'>
+): number {
+  if (typeof work.commissionAmount === 'number' && Number.isFinite(work.commissionAmount)) {
+    return Math.max(0, Math.round(work.commissionAmount));
+  }
+  return calculateOfficerCommission(work.amount);
+}
+
+export function formatWhatsAppHref(rawNumber: string): string {
+  const digits = (rawNumber || '').replace(/\D/g, '');
+  if (!digits) return '';
+  const normalized = digits.length === 10 ? `91${digits}` : digits;
+  return `https://wa.me/${normalized}`;
 }
 
 export interface PayoutRecord {
@@ -155,6 +178,7 @@ export const INITIAL_BRAND: BrandSettings = {
   subtitleEn: 'Digital Services & Sales Management',
   logoUrl: '',
   logoIcon: 'fa-solid fa-network-wired',
+  whatsappNumber: '919876543210',
 };
 
 export const INITIAL_HERO_SLIDES: HeroSlide[] = [
