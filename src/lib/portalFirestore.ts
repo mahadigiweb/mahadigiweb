@@ -523,19 +523,33 @@ export function subscribeAdminPortalData(callbacks: {
 
   unsubs.push(
     onSnapshot(
-      query(collection(db, 'portal_inquiries'), limit(100)),
+      query(collection(db, 'portal_inquiries'), limit(200)),
       (snap) => {
         const list: ServiceInquiry[] = snap.docs.map((d) => {
           const v = d.data();
+          let createdIso = new Date().toISOString();
+          if (typeof v.createdAt === 'string') {
+            createdIso = v.createdAt;
+          } else if (
+            v.createdAt &&
+            typeof v.createdAt === 'object' &&
+            typeof (v.createdAt as { toDate?: () => Date }).toDate === 'function'
+          ) {
+            createdIso = (v.createdAt as { toDate: () => Date }).toDate().toISOString();
+          }
           return {
             id: v.id || d.id,
             name: v.name || '',
             phone: v.phone || '',
             district: v.district || '',
             service: v.service || '',
-            createdAt: typeof v.createdAt === 'string' ? v.createdAt : new Date().toISOString(),
+            status: v.status === 'Completed' ? 'Completed' : 'Pending',
+            completedAt: typeof v.completedAt === 'string' ? v.completedAt : undefined,
+            adminNote: typeof v.adminNote === 'string' ? v.adminNote : undefined,
+            createdAt: createdIso,
           };
         });
+        list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         callbacks.onInquiries(list);
       },
       (error) => handleFirestoreError(error, OperationType.LIST, 'portal_inquiries')
@@ -806,10 +820,29 @@ export async function createInquiryInFirestore(inq: ServiceInquiry): Promise<voi
       phone: clampStr(inq.phone, 24, '00000000').padEnd(8, '0'),
       district: clampStr(inq.district, 60, 'पुणे'),
       service: clampStr(inq.service, 140, 'Web Portal'),
+      status: 'Pending',
+      completedAt: '',
+      adminNote: '',
       createdAt: serverTimestamp(),
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `portal_inquiries/${iid}`);
+  }
+}
+
+export async function completeInquiryInFirestore(
+  inquiryId: string,
+  adminNote = ''
+): Promise<void> {
+  const iid = toSafeId(inquiryId);
+  try {
+    await updateDoc(doc(db, 'portal_inquiries', iid), {
+      status: 'Completed',
+      completedAt: new Date().toISOString(),
+      adminNote: clampStr(adminNote, 300),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `portal_inquiries/${iid}`);
   }
 }
 

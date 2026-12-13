@@ -36,6 +36,7 @@ import {
 import { ADMIN_EMAIL, auth, googleProvider } from './lib/firebase';
 import {
   approveWorkInFirestore,
+  completeInquiryInFirestore,
   createInquiryInFirestore,
   createWorkLogInFirestore,
   ensureSeededInFirestore,
@@ -782,6 +783,9 @@ function DigiwebPortalApp() {
     const inquiry: ServiceInquiry = {
       id: `INQ-${Date.now()}`,
       ...data,
+      status: 'Pending',
+      completedAt: '',
+      adminNote: '',
       createdAt: new Date().toISOString(),
     };
     setState((prev) => ({
@@ -793,6 +797,21 @@ function DigiwebPortalApp() {
     });
   };
 
+  const handleCompleteInquiry = (inquiryId: string, adminNote = '') => {
+    const completedAt = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      inquiries: prev.inquiries.map((inq) =>
+        inq.id === inquiryId
+          ? { ...inq, status: 'Completed', completedAt, adminNote }
+          : inq
+      ),
+    }));
+    if (firebaseCloudAdmin) {
+      void completeInquiryInFirestore(inquiryId, adminNote);
+    }
+  };
+
   const handleResetDemoData = () => {
     setState(INITIAL_PORTAL_STATE);
     setActiveOfficerId(INITIAL_PORTAL_STATE.executives[0].id);
@@ -801,7 +820,9 @@ function DigiwebPortalApp() {
     }
   };
 
-  const pendingCount = state.workLogs.filter((w) => w.status === 'Pending').length;
+  const pendingCount =
+    state.workLogs.filter((w) => w.status === 'Pending').length +
+    state.inquiries.filter((i) => (i.status || 'Pending') !== 'Completed').length;
   const isDashboard = activeView === 'admin' || activeView === 'officer';
   const isPureOfficerSession = Boolean(loggedInOfficerId && !adminUser);
   const whatsappHref = formatWhatsAppHref(state.brand.whatsappNumber);
@@ -965,6 +986,7 @@ function DigiwebPortalApp() {
             executives={state.executives}
             workLogs={state.workLogs}
             payouts={state.payouts}
+            inquiries={state.inquiries}
             onUpdateBrand={handleUpdateBrand}
             onSaveHeroSlides={handleSaveHeroSlides}
             onSaveServices={handleSaveServices}
@@ -973,6 +995,7 @@ function DigiwebPortalApp() {
             onApproveWork={handleApproveWork}
             onRejectWork={handleRejectWork}
             onSettlePayroll={handleSettlePayroll}
+            onCompleteInquiry={handleCompleteInquiry}
             onAddExecutive={handleAddExecutive}
             onApproveOfficerRegistration={handleApproveOfficerRegistration}
             onRejectOfficerRegistration={handleRejectOfficerRegistration}

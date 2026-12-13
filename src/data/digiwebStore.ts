@@ -249,12 +249,17 @@ export interface PayoutRecord {
   note: string;
 }
 
+export type InquiryStatus = 'Pending' | 'Completed';
+
 export interface ServiceInquiry {
   id: string;
   name: string;
   phone: string;
   district: string;
   service: string;
+  status?: InquiryStatus;
+  completedAt?: string;
+  adminNote?: string;
   createdAt: string;
 }
 

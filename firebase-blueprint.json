@@ -404,6 +404,9 @@
         "phone": { "type": "string", "minLength": 8, "maxLength": 24 },
         "district": { "type": "string", "minLength": 1, "maxLength": 60 },
         "service": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "status": { "type": "string", "enum": ["Pending", "Completed"] },
+        "completedAt": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "adminNote": { "type": "string", "minLength": 0, "maxLength": 300 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "name", "phone", "district", "service", "createdAt"]

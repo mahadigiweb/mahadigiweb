@@ -11,8 +11,10 @@ import {
   PayoutRecord,
   PortalService,
   PricingPackage,
+  ServiceInquiry,
   TASK_TYPE_EN,
   WorkLogEntry,
+  formatWhatsAppHref,
   getWorkCommission,
   sanitizeSoftwareUrl,
 } from '../data/digiwebStore';
@@ -35,6 +37,7 @@ interface AdminViewProps {
   executives: Executive[];
   workLogs: WorkLogEntry[];
   payouts: PayoutRecord[];
+  inquiries: ServiceInquiry[];
   onUpdateBrand: (brand: BrandSettings) => void;
   onSaveHeroSlides: (slides: HeroSlide[]) => void;
   onSaveServices: (services: PortalService[]) => void;
@@ -43,6 +46,7 @@ interface AdminViewProps {
   onApproveWork: (workId: string) => void;
   onRejectWork: (workId: string, reason: string) => void;
   onSettlePayroll: (executiveId: string | 'ALL', reference: string, note: string) => void;
+  onCompleteInquiry: (inquiryId: string, adminNote?: string) => void;
   onAddExecutive: (exec: {
     nameMr: string;
     nameEn: string;
@@ -65,6 +69,7 @@ interface AdminViewProps {
 
 type AdminNavTab =
   | 'dashboard'
+  | 'inquiries'
   | 'executives'
   | 'approvals'
   | 'payroll'
@@ -196,6 +201,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   executives,
   workLogs,
   payouts,
+  inquiries,
   onUpdateBrand,
   onSaveHeroSlides,
   onSaveServices,
@@ -204,6 +210,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   onApproveWork,
   onRejectWork,
   onSettlePayroll,
+  onCompleteInquiry,
   onAddExecutive,
   onApproveOfficerRegistration,
   onRejectOfficerRegistration,
@@ -300,6 +307,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [resetOfficerTarget, setResetOfficerTarget] = useState<Executive | null>(null);
   const [resetOfficerPass, setResetOfficerPass] = useState('');
 
+  // Customer Inquiry Tab & Completion Modal
+  const [inquirySubTab, setInquirySubTab] = useState<'pending' | 'history'>('pending');
+  const [completeInquiryTarget, setCompleteInquiryTarget] = useState<ServiceInquiry | null>(null);
+  const [completeInquiryNote, setCompleteInquiryNote] = useState('');
+
   // Admin Google IDs & Reset State
   const [newAdminEmailInput, setNewAdminEmailInput] = useState('');
   const [adminResetBusy, setAdminResetBusy] = useState(false);
@@ -310,6 +322,40 @@ export const AdminView: React.FC<AdminViewProps> = ({
     () => [...heroSlides].sort((a, b) => a.order - b.order),
     [heroSlides]
   );
+
+  const pendingInquiries = useMemo(
+    () => inquiries.filter((inq) => (inq.status || 'Pending') !== 'Completed'),
+    [inquiries]
+  );
+
+  const completedInquiries = useMemo(
+    () => inquiries.filter((inq) => inq.status === 'Completed'),
+    [inquiries]
+  );
+
+  const filteredPendingInquiries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return pendingInquiries;
+    return pendingInquiries.filter(
+      (inq) =>
+        inq.name.toLowerCase().includes(q) ||
+        inq.phone.toLowerCase().includes(q) ||
+        inq.district.toLowerCase().includes(q) ||
+        inq.service.toLowerCase().includes(q)
+    );
+  }, [pendingInquiries, searchQuery]);
+
+  const filteredCompletedInquiries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return completedInquiries;
+    return completedInquiries.filter(
+      (inq) =>
+        inq.name.toLowerCase().includes(q) ||
+        inq.phone.toLowerCase().includes(q) ||
+        inq.district.toLowerCase().includes(q) ||
+        inq.service.toLowerCase().includes(q)
+    );
+  }, [completedInquiries, searchQuery]);
 
   const pendingRegistrations = useMemo(
     () => executives.filter((ex) => ex.approvalStatus === 'Pending'),
@@ -772,6 +818,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const salesSidebarItems: { id: AdminNavTab; icon: string; mr: string; en: string; badge?: number }[] = [
     { id: 'dashboard', icon: 'fa-solid fa-table-columns', mr: 'डॅशबोर्ड', en: 'Dashboard' },
     {
+      id: 'inquiries',
+      icon: 'fa-solid fa-headset',
+      mr: 'ग्राहक चौकशी व हिस्टरी',
+      en: 'Inquiries & History',
+      badge: pendingInquiries.length || undefined,
+    },
+    {
       id: 'executives',
       icon: 'fa-solid fa-users',
       mr: 'सेल्स एक्झिक्युटिव्ह',
@@ -954,6 +1007,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              {pendingInquiries.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInquirySubTab('pending');
+                    setActiveTab('inquiries');
+                  }}
+                  className="min-h-[38px] px-3 py-1.5 bg-[#EBF4FF] hover:bg-sky-100 border border-[#1E74C5]/35 text-[#1E74C5] text-xs font-semibold rounded-lg cursor-pointer"
+                >
+                  <i className="fa-solid fa-headset mr-1.5" />
+                  {isMr
+                    ? `${pendingInquiries.length} नवीन ग्राहक चौकशी`
+                    : `${pendingInquiries.length} New Inquiries`}
+                </button>
+              )}
               {pendingRegistrations.length > 0 && (
                 <button
                   type="button"
@@ -1397,6 +1465,291 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* Full-width Live Customer Inquiries Card right on Dashboard */}
+              <div className="xl:col-span-12 bg-white border border-[#E2E8F0] rounded-xl shadow-xs overflow-hidden">
+                <div className="p-4 sm:p-5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-lg font-bold text-[#0F294A] font-khand">
+                        {isMr
+                          ? `ग्राहक चौकशी विभाग (${pendingInquiries.length} प्रलंबित)`
+                          : `Customer Inquiries (${pendingInquiries.length} Pending)`}
+                      </h2>
+                      {pendingInquiries.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#F26A1B] text-white text-[11px] font-num font-bold">
+                          {pendingInquiries.length}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {isMr
+                        ? 'कस्टमरने पोर्टलवरून पाठवलेल्या नवीन चौकशी येथे दिसतात. पूर्ण झाल्यावर त्या चौकशी हिस्टरीमध्ये जातात.'
+                        : 'New customer inquiries appear live here. Completed inquiries move automatically to Inquiry History.'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInquirySubTab('pending');
+                        setActiveTab('inquiries');
+                      }}
+                      className="px-3 py-1.5 bg-[#F6F8FB] border border-[#E2E8F0] hover:bg-slate-200 rounded-lg text-xs font-semibold text-[#0F294A] cursor-pointer"
+                    >
+                      <i className="fa-solid fa-headset mr-1.5 text-[#1E74C5]" />
+                      {isMr ? 'सर्व चौकशी' : 'All Inquiries'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInquirySubTab('history');
+                        setActiveTab('inquiries');
+                      }}
+                      className="px-3 py-1.5 bg-[#DCFCE7] hover:bg-green-200 border border-green-300 rounded-lg text-xs font-semibold text-[#15803d] cursor-pointer"
+                    >
+                      <i className="fa-solid fa-clock-rotate-left mr-1.5" />
+                      {isMr
+                        ? `चौकशी हिस्टरी (${completedInquiries.length})`
+                        : `History (${completedInquiries.length})`}
+                    </button>
+                  </div>
+                </div>
+
+                {filteredPendingInquiries.length === 0 ? (
+                  <div className="p-8 text-center text-sm text-slate-500">
+                    <i className="fa-solid fa-inbox text-2xl text-slate-300 mb-2 block" />
+                    {isMr
+                      ? 'सध्या कोणतीही प्रलंबित ग्राहक चौकशी नाही.'
+                      : 'No pending customer inquiries right now.'}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#E2E8F0]">
+                    {filteredPendingInquiries.slice(0, 6).map((inq) => {
+                      const waUrl = formatWhatsAppHref(inq.phone);
+                      return (
+                        <div
+                          key={inq.id}
+                          className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-[#F6F8FB]/70"
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-sm text-[#0F294A]">{inq.name}</span>
+                              <span className="px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#b45309] text-[10px] font-bold">
+                                {isMr ? 'नवीन चौकशी' : 'Pending'}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-[#EBF4FF] text-[#1E74C5] text-[11px] font-semibold">
+                                {inq.district}
+                              </span>
+                            </div>
+                            <p className="text-xs font-semibold text-[#F26A1B]">{inq.service}</p>
+                            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                              <a
+                                href={`tel:${inq.phone}`}
+                                className="font-num font-semibold text-[#0F294A] hover:text-[#1E74C5] inline-flex items-center gap-1"
+                              >
+                                <i className="fa-solid fa-phone text-[10px]" />
+                                {inq.phone}
+                              </a>
+                              {waUrl && (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[#15803d] font-semibold hover:underline inline-flex items-center gap-1"
+                                >
+                                  <i className="fa-brands fa-whatsapp" />
+                                  WhatsApp
+                                </a>
+                              )}
+                              <span className="text-[11px] font-num text-slate-400">
+                                {new Date(inq.createdAt).toLocaleString(isMr ? 'mr-IN' : 'en-IN')}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCompleteInquiryTarget(inq);
+                                setCompleteInquiryNote('');
+                              }}
+                              className="min-h-[38px] px-4 py-2 bg-[#22C55E] hover:bg-[#16a34a] text-white text-xs font-semibold rounded-lg cursor-pointer inline-flex items-center gap-1.5"
+                            >
+                              <i className="fa-solid fa-circle-check" />
+                              <span>{isMr ? 'चौकशी पूर्ण केली' : 'Mark Completed'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB: CUSTOMER INQUIRIES & HISTORY */}
+          {activeTab === 'inquiries' && (
+            <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs overflow-hidden">
+              <div className="p-4 sm:p-5 border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold text-[#0F294A] font-khand">
+                    {isMr ? 'ग्राहक चौकशी व हिस्टरी व्यवस्थापन' : 'Customer Inquiries & History'}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {isMr
+                      ? 'प्रलंबित ग्राहक चौकशी पूर्ण करा; पूर्ण झालेल्या सर्व चौकशी हिस्टरीमध्ये सुरक्षित राहतील.'
+                      : 'Complete pending customer inquiries to archive them in Inquiry History.'}
+                  </p>
+                </div>
+                <div className="inline-flex bg-[#F6F8FB] border border-[#E2E8F0] rounded-xl p-1 gap-1 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => setInquirySubTab('pending')}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                      inquirySubTab === 'pending'
+                        ? 'bg-[#0F294A] text-white'
+                        : 'text-slate-600 hover:text-[#0F294A]'
+                    }`}
+                  >
+                    {isMr ? `प्रलंबित चौकशी (${filteredPendingInquiries.length})` : `Pending (${filteredPendingInquiries.length})`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInquirySubTab('history')}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                      inquirySubTab === 'history'
+                        ? 'bg-[#22C55E] text-white'
+                        : 'text-slate-600 hover:text-[#0F294A]'
+                    }`}
+                  >
+                    <i className="fa-solid fa-clock-rotate-left mr-1.5" />
+                    {isMr ? `चौकशी हिस्टरी (${filteredCompletedInquiries.length})` : `History (${filteredCompletedInquiries.length})`}
+                  </button>
+                </div>
+              </div>
+
+              {inquirySubTab === 'pending' ? (
+                filteredPendingInquiries.length === 0 ? (
+                  <div className="p-12 text-center text-sm text-slate-500">
+                    <i className="fa-solid fa-check-double text-3xl text-[#22C55E] mb-2 block" />
+                    {isMr ? 'सर्व ग्राहक चौकशी पूर्ण झाल्या आहेत!' : 'All customer inquiries are completed!'}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#E2E8F0]">
+                    {filteredPendingInquiries.map((inq) => {
+                      const waUrl = formatWhatsAppHref(inq.phone);
+                      return (
+                        <div
+                          key={inq.id}
+                          className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F6F8FB]/70"
+                        >
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-base text-[#0F294A]">{inq.name}</span>
+                              <span className="px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#b45309] text-[10px] font-bold">
+                                {isMr ? 'प्रलंबित' : 'Pending'}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-[#EBF4FF] text-[#1E74C5] text-[11px] font-semibold">
+                                {inq.district}
+                              </span>
+                            </div>
+                            <p className="text-xs sm:text-sm font-semibold text-[#F26A1B]">
+                              <i className="fa-solid fa-briefcase mr-1.5" />
+                              {inq.service}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+                              <a
+                                href={`tel:${inq.phone}`}
+                                className="font-num font-semibold text-[#0F294A] hover:text-[#1E74C5] inline-flex items-center gap-1"
+                              >
+                                <i className="fa-solid fa-phone text-[10px]" />
+                                {inq.phone}
+                              </a>
+                              {waUrl && (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[#15803d] font-semibold hover:underline inline-flex items-center gap-1"
+                                >
+                                  <i className="fa-brands fa-whatsapp" />
+                                  WhatsApp
+                                </a>
+                              )}
+                              <span className="text-[11px] font-num text-slate-400">
+                                {isMr ? 'पाठवली:' : 'Submitted:'}{' '}
+                                {new Date(inq.createdAt).toLocaleString(isMr ? 'mr-IN' : 'en-IN')}
+                              </span>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCompleteInquiryTarget(inq);
+                              setCompleteInquiryNote('');
+                            }}
+                            className="min-h-[40px] px-4 py-2 bg-[#22C55E] hover:bg-[#16a34a] text-white text-xs font-semibold rounded-lg cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0"
+                          >
+                            <i className="fa-solid fa-circle-check" />
+                            <span>{isMr ? 'चौकशी पूर्ण केली' : 'Complete Inquiry'}</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )
+              ) : filteredCompletedInquiries.length === 0 ? (
+                <div className="p-12 text-center text-sm text-slate-500">
+                  <i className="fa-solid fa-clock-rotate-left text-3xl text-slate-300 mb-2 block" />
+                  {isMr ? 'अद्याप चौकशी हिस्टरीमध्ये कोणतीही नोंद नाही.' : 'No completed inquiries in history yet.'}
+                </div>
+              ) : (
+                <div className="divide-y divide-[#E2E8F0]">
+                  {filteredCompletedInquiries.map((inq) => (
+                    <div
+                      key={inq.id}
+                      className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F6F8FB]/40"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-sm sm:text-base text-[#0F294A]">{inq.name}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803d] text-[10px] font-bold">
+                            <i className="fa-solid fa-check mr-1" />
+                            {isMr ? 'पूर्ण झाले (History)' : 'Completed'}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-[#EBF4FF] text-[#1E74C5] text-[11px] font-semibold">
+                            {inq.district}
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-sm font-semibold text-[#0F294A]">{inq.service}</p>
+                        {inq.adminNote && (
+                          <p className="text-xs text-slate-600 bg-white border border-[#E2E8F0] rounded-lg px-2.5 py-1 inline-block">
+                            {isMr ? 'नोंद: ' : 'Note: '}
+                            {inq.adminNote}
+                          </p>
+                        )}
+                        <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-500 pt-0.5">
+                          <span className="font-num font-semibold text-[#0F294A]">{inq.phone}</span>
+                          <span className="font-num">
+                            {isMr ? 'आली:' : 'Received:'}{' '}
+                            {new Date(inq.createdAt).toLocaleString(isMr ? 'mr-IN' : 'en-IN')}
+                          </span>
+                          {inq.completedAt && (
+                            <span className="font-num text-[#15803d] font-medium">
+                              {isMr ? 'पूर्ण केली:' : 'Completed:'}{' '}
+                              {new Date(inq.completedAt).toLocaleString(isMr ? 'mr-IN' : 'en-IN')}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -3499,6 +3852,66 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   className="px-4 py-2 text-xs font-semibold bg-[#0F294A] text-white rounded-lg cursor-pointer"
                 >
                   {isMr ? 'नवीन पासवर्ड सेट करा' : 'Save New Password'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Complete Customer Inquiry Modal */}
+      {completeInquiryTarget && (
+        <div className="fixed inset-0 z-50 bg-[#0F294A]/60 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xl max-w-md w-full p-6">
+            <h3 className="text-lg font-bold text-[#0F294A] mb-1 font-khand">
+              {isMr ? 'ग्राहक चौकशी पूर्ण करा' : 'Complete Customer Inquiry'}
+            </h3>
+            <p className="text-xs text-slate-500 mb-4">
+              {completeInquiryTarget.name} · {completeInquiryTarget.phone} ·{' '}
+              {completeInquiryTarget.service}
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onCompleteInquiry(completeInquiryTarget.id, completeInquiryNote.trim());
+                setCompleteInquiryTarget(null);
+                setCompleteInquiryNote('');
+                showBanner(
+                  isMr
+                    ? 'चौकशी पूर्ण केली गेली आणि चौकशी हिस्टरीमध्ये जतन झाली!'
+                    : 'Inquiry marked complete and moved to Inquiry History!'
+                );
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                  {isMr ? 'कामाची / संपर्काची नोंद (ऐच्छिक)' : 'Completion Note (Optional)'}
+                </label>
+                <input
+                  type="text"
+                  value={completeInquiryNote}
+                  onChange={(e) => setCompleteInquiryNote(e.target.value)}
+                  placeholder={
+                    isMr ? 'उदा. ग्राहकाशी फोनवर बोलणे झाले / कोटेशन पाठवले' : 'e.g. Contacted & shared quote'
+                  }
+                  className="w-full px-3 py-2 text-sm bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCompleteInquiryTarget(null)}
+                  className="px-4 py-2 text-xs font-semibold bg-slate-100 text-slate-700 rounded-lg cursor-pointer"
+                >
+                  {isMr ? 'रद्द करा' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-semibold bg-[#22C55E] hover:bg-[#16a34a] text-white rounded-lg cursor-pointer"
+                >
+                  <i className="fa-solid fa-check mr-1" />
+                  {isMr ? 'पूर्ण करून हिस्टरीत पाठवा' : 'Complete & Move to History'}
                 </button>
               </div>
             </form>

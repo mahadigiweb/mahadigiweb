@@ -374,12 +374,15 @@ service cloud.firestore {
 
     function isValidPortalInquiry(data) {
       return data.keys().hasAll(['id', 'name', 'phone', 'district', 'service', 'createdAt']) &&
-        data.keys().hasOnly(['id', 'name', 'phone', 'district', 'service', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'name', 'phone', 'district', 'service', 'status', 'completedAt', 'adminNote', 'createdAt']) &&
         isValidId(data.id) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 24 &&
         data.district is string && data.district.size() >= 1 && data.district.size() <= 60 &&
         data['service'] is string && data['service'].size() >= 1 && data['service'].size() <= 140 &&
+        (!('status' in data) || data.status in ['Pending', 'Completed']) &&
+        (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 40)) &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300)) &&
         data.createdAt is timestamp;
     }
 
@@ -732,7 +735,13 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isValidId(inquiryId) && isValidPortalInquiry(incoming()) &&
         incoming().id == inquiryId &&
+        (!('status' in incoming()) || incoming().status == 'Pending') &&
+        (!('completedAt' in incoming()) || incoming().completedAt == '') &&
+        (!('adminNote' in incoming()) || incoming().adminNote == '') &&
         incoming().createdAt == request.time;
+      allow update: if isValidId(inquiryId) && isAdmin() && isValidPortalInquiry(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt;
     }
   }
 }
