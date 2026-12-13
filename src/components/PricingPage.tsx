@@ -90,7 +90,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
                       </h2>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {pkg.highlight && (
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#F26A1B] text-white text-[11px] font-semibold">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#F26A1B] animate-popular-blink text-white text-[11px] font-semibold">
                             {isMr ? 'लोकप्रिय' : 'Popular'}
                           </span>
                         )}
@@ -121,41 +121,44 @@ export const PricingPage: React.FC<PricingPageProps> = ({
                     className="space-y-2.5 pt-2"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <button
-                      type="button"
-                      onClick={() => onOpenBookModal(pkg.nameMr)}
-                      className={`w-full py-3 text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
-                        pkg.highlight
-                          ? 'bg-[#F26A1B] hover:bg-[#d95b12] text-white'
-                          : 'bg-[#0F294A] hover:bg-[#173a66] text-white'
-                      }`}
-                    >
-                      {isMr ? 'हे पॅकेज बुक करा' : 'Book This Package'}
-                    </button>
-
-                    <div className={`grid gap-2 ${downloadHref ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                    {downloadHref ? (
                       <a
-                        href={shareHref}
+                        href={downloadHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full py-2.5 px-3 bg-[#25D366]/12 hover:bg-[#25D366]/20 border border-[#25D366]/35 text-[#128C7E] text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors"
+                        download
+                        className={`w-full py-3 px-4 text-sm font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-2 ${
+                          pkg.highlight
+                            ? 'bg-[#F26A1B] hover:bg-[#d95b12] text-white'
+                            : 'bg-[#1E74C5] hover:bg-[#175ea3] text-white'
+                        }`}
                       >
-                        <i className="fa-brands fa-whatsapp text-base text-[#25D366]" />
-                        <span>{isMr ? 'WhatsApp शेअर' : 'Share WhatsApp'}</span>
+                        <i className="fa-solid fa-cloud-arrow-down" />
+                        <span>{isMr ? 'सॉफ्टवेअर डाउनलोड करा' : 'Download Software'}</span>
                       </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onOpenBookModal(pkg.nameMr)}
+                        className={`w-full py-3 text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
+                          pkg.highlight
+                            ? 'bg-[#F26A1B] hover:bg-[#d95b12] text-white'
+                            : 'bg-[#0F294A] hover:bg-[#173a66] text-white'
+                        }`}
+                      >
+                        {isMr ? 'हे पॅकेज बुक करा' : 'Book This Package'}
+                      </button>
+                    )}
 
-                      {downloadHref && (
-                        <a
-                          href={downloadHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full py-2.5 px-3 bg-[#EBF4FF] hover:bg-sky-100 border border-[#1E74C5]/30 text-[#1E74C5] text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors"
-                        >
-                          <i className="fa-solid fa-cloud-arrow-down" />
-                          <span>{isMr ? 'सॉफ्टवेअर डाउनलोड' : 'Download'}</span>
-                        </a>
-                      )}
-                    </div>
+                    <a
+                      href={shareHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-2.5 px-3 bg-[#25D366]/12 hover:bg-[#25D366]/20 border border-[#25D366]/35 text-[#128C7E] text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <i className="fa-brands fa-whatsapp text-base text-[#25D366]" />
+                      <span>{isMr ? 'WhatsApp वर शेअर करा' : 'Share on WhatsApp'}</span>
+                    </a>
                   </div>
                 </div>
               );
@@ -199,7 +202,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
                   {isMr ? selectedPkg.priceMr : selectedPkg.priceEn}
                 </p>
                 {selectedPkg.highlight && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#F26A1B] text-white text-xs font-semibold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#F26A1B] animate-popular-blink text-white text-xs font-semibold">
                     {isMr ? 'लोकप्रिय पॅकेज' : 'Popular'}
                   </span>
                 )}
@@ -223,6 +226,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
                   href={getSoftwareDownloadHref(selectedPkg.softwareDownloadUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
+                  download
                   className="w-full py-3 px-4 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
                 >
                   <i className="fa-brands fa-google-drive text-base" />
@@ -238,7 +242,13 @@ export const PricingPage: React.FC<PricingPageProps> = ({
                 </div>
               )}
 
-              <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
+              <div
+                className={`grid gap-2.5 pt-1 ${
+                  getSoftwareDownloadHref(selectedPkg.softwareDownloadUrl)
+                    ? 'grid-cols-1'
+                    : 'sm:grid-cols-2'
+                }`}
+              >
                 <a
                   href={buildPackageWhatsAppShareUrl(
                     selectedPkg,
@@ -254,17 +264,19 @@ export const PricingPage: React.FC<PricingPageProps> = ({
                   <span>{isMr ? 'WhatsApp वर शेअर करा' : 'Share on WhatsApp'}</span>
                 </a>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    const name = selectedPkg.nameMr;
-                    setSelectedPkg(null);
-                    onOpenBookModal(name);
-                  }}
-                  className="w-full py-2.5 px-4 bg-[#F26A1B] hover:bg-[#d95b12] text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer"
-                >
-                  {isMr ? 'हे पॅकेज बुक करा' : 'Book This Package'}
-                </button>
+                {!getSoftwareDownloadHref(selectedPkg.softwareDownloadUrl) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const name = selectedPkg.nameMr;
+                      setSelectedPkg(null);
+                      onOpenBookModal(name);
+                    }}
+                    className="w-full py-2.5 px-4 bg-[#F26A1B] hover:bg-[#d95b12] text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                  >
+                    {isMr ? 'हे पॅकेज बुक करा' : 'Book This Package'}
+                  </button>
+                )}
               </div>
             </div>
           </div>

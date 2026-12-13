@@ -160,9 +160,13 @@ export function getSoftwareDownloadHref(rawUrl?: string): string {
   if (fileMatch && fileMatch[1]) {
     return `https://drive.google.com/uc?export=download&id=${fileMatch[1]}`;
   }
-  const openMatch = clean.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+  const openMatch = clean.match(/drive\.google\.com\/open\?(?:.*&)?id=([a-zA-Z0-9_-]+)/);
   if (openMatch && openMatch[1]) {
     return `https://drive.google.com/uc?export=download&id=${openMatch[1]}`;
+  }
+  const ucMatch = clean.match(/drive\.google\.com\/uc\?(?:.*&)?id=([a-zA-Z0-9_-]+)/);
+  if (ucMatch && ucMatch[1]) {
+    return `https://drive.google.com/uc?export=download&id=${ucMatch[1]}`;
   }
   return clean;
 }

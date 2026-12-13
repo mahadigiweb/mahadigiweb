@@ -125,30 +125,26 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                     className="space-y-2"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    {downloadHref && (
+                    {downloadHref ? (
                       <a
                         href={downloadHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full py-2.5 px-4 bg-[#EBF4FF] hover:bg-sky-100 border border-[#1E74C5]/30 text-[#1E74C5] text-xs sm:text-sm font-semibold rounded-lg inline-flex items-center justify-center gap-2 transition-colors"
+                        download
+                        className="w-full py-2.5 px-4 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-xs sm:text-sm font-semibold rounded-lg inline-flex items-center justify-center gap-2 transition-colors"
                       >
                         <i className="fa-solid fa-cloud-arrow-down" />
                         <span>{isMr ? 'सॉफ्टवेअर डाउनलोड करा' : 'Download Software'}</span>
                       </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedService(svc)}
+                        className="w-full py-2.5 px-4 bg-[#0F294A] hover:bg-[#F26A1B] text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                      >
+                        {isMr ? 'ही सेवा बुक करा' : 'Book This Service'}
+                      </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedService(svc)}
-                      className="w-full py-2.5 px-4 bg-[#0F294A] hover:bg-[#F26A1B] text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer"
-                    >
-                      {downloadHref
-                        ? isMr
-                          ? 'तपशील व बुकिंग'
-                          : 'Details & Booking'
-                        : isMr
-                        ? 'ही सेवा पहा / बुक करा'
-                        : 'View / Book Service'}
-                    </button>
                   </div>
                 </div>
               );
