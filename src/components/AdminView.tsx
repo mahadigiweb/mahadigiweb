@@ -14,6 +14,7 @@ import {
   TASK_TYPE_EN,
   WorkLogEntry,
   getWorkCommission,
+  sanitizeSoftwareUrl,
 } from '../data/digiwebStore';
 import { auth } from '../lib/firebase';
 import { AdminGoogleUser } from './SalesLoginPage';
@@ -248,6 +249,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
     tagEn: 'Digital Service',
     descMr: '',
     descEn: '',
+    softwareDownloadUrl: '',
     icon: 'fa-solid fa-globe',
     accent: '#1E74C5',
   });
@@ -263,6 +265,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
     descEn: '',
     featuresMrText: 'रिस्पॉन्सिव्ह डिझाईन\nमराठी व इंग्रजी सपोर्ट\n३ दिवसांत डिलिव्हरी',
     featuresEnText: 'Responsive design\nMarathi & English support\n3-day delivery',
+    softwareDownloadUrl: '',
     highlight: false,
   });
 
@@ -562,6 +565,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const handleSaveServiceSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!serviceForm.titleMr.trim()) return;
+    const cleanDownloadUrl = sanitizeSoftwareUrl(serviceForm.softwareDownloadUrl);
+    if (serviceForm.softwareDownloadUrl.trim() && !cleanDownloadUrl) {
+      showBanner(
+        isMr
+          ? 'कृपया वैध Google Drive किंवा https:// सॉफ्टवेअर लिंक टाका.'
+          : 'Please enter a valid https:// or Google Drive URL.'
+      );
+      return;
+    }
     if (editingServiceId) {
       const updated = services.map((s) =>
         s.id === editingServiceId
@@ -573,13 +585,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
               tagEn: serviceForm.tagEn.trim() || 'Digital Service',
               descMr: serviceForm.descMr.trim(),
               descEn: serviceForm.descEn.trim() || serviceForm.descMr.trim(),
+              softwareDownloadUrl: cleanDownloadUrl,
               icon: serviceForm.icon,
               accent: serviceForm.accent,
             }
           : s
       );
       onSaveServices(updated);
-      showBanner(isMr ? 'सेवा माहिती अपडेट केली!' : 'Service updated!');
+      showBanner(isMr ? 'सेवा माहिती व सॉफ्टवेअर लिंक अपडेट केली!' : 'Service updated!');
     } else {
       const newSvc: PortalService = {
         id: `svc-${Date.now()}`,
@@ -589,6 +602,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
         tagEn: serviceForm.tagEn.trim() || 'Digital Service',
         descMr: serviceForm.descMr.trim(),
         descEn: serviceForm.descEn.trim() || serviceForm.descMr.trim(),
+        softwareDownloadUrl: cleanDownloadUrl,
         icon: serviceForm.icon,
         accent: serviceForm.accent,
       };
@@ -603,6 +617,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       tagEn: 'Digital Service',
       descMr: '',
       descEn: '',
+      softwareDownloadUrl: '',
       icon: 'fa-solid fa-globe',
       accent: '#1E74C5',
     });
@@ -618,6 +633,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const handleSavePackageSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!pkgForm.nameMr.trim() || !pkgForm.priceMr.trim()) return;
+    const cleanDownloadUrl = sanitizeSoftwareUrl(pkgForm.softwareDownloadUrl);
+    if (pkgForm.softwareDownloadUrl.trim() && !cleanDownloadUrl) {
+      showBanner(
+        isMr
+          ? 'कृपया वैध Google Drive किंवा https:// सॉफ्टवेअर लिंक टाका.'
+          : 'Please enter a valid https:// or Google Drive URL.'
+      );
+      return;
+    }
     const featuresMr = pkgForm.featuresMrText
       .split('\n')
       .map((l) => l.trim())
@@ -640,6 +664,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               descEn: pkgForm.descEn.trim() || pkgForm.descMr.trim(),
               featuresMr: featuresMr.length ? featuresMr : ['कस्टमाइज्ड सेवा'],
               featuresEn: featuresEn.length ? featuresEn : featuresMr,
+              softwareDownloadUrl: cleanDownloadUrl,
               highlight: pkgForm.highlight,
             }
           : p
@@ -657,6 +682,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
         descEn: pkgForm.descEn.trim() || pkgForm.descMr.trim(),
         featuresMr: featuresMr.length ? featuresMr : ['कस्टमाइज्ड सेवा'],
         featuresEn: featuresEn.length ? featuresEn : featuresMr,
+        softwareDownloadUrl: cleanDownloadUrl,
         highlight: pkgForm.highlight,
       };
       onSavePackages([...packages, newPkg]);
@@ -672,6 +698,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       descEn: '',
       featuresMrText: 'रिस्पॉन्सिव्ह डिझाईन\nमराठी व इंग्रजी सपोर्ट\n३ दिवसांत डिलिव्हरी',
       featuresEnText: 'Responsive design\nMarathi & English support\n3-day delivery',
+      softwareDownloadUrl: '',
       highlight: false,
     });
   };
@@ -1915,6 +1942,28 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       </select>
                     </div>
                   </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                      <i className="fa-brands fa-google-drive text-[#1E74C5] mr-1" />
+                      {isMr
+                        ? 'सॉफ्टवेअर डाउनलोड लिंक (Google Drive URL)'
+                        : 'Software Download Link (Google Drive URL)'}
+                    </label>
+                    <input
+                      type="url"
+                      value={serviceForm.softwareDownloadUrl}
+                      onChange={(e) =>
+                        setServiceForm({ ...serviceForm, softwareDownloadUrl: e.target.value })
+                      }
+                      placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
+                      className="w-full px-3 py-2 text-xs font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      {isMr
+                        ? 'ग्राहक या सेवेवर क्लिक करून येथून थेट सॉफ्टवेअर डाउनलोड करू शकतील.'
+                        : 'Customers clicking this service can download the software from this link.'}
+                    </p>
+                  </div>
                   <div className="flex gap-2 pt-1">
                     <button
                       type="submit"
@@ -1931,7 +1980,20 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     {editingServiceId && (
                       <button
                         type="button"
-                        onClick={() => setEditingServiceId(null)}
+                        onClick={() => {
+                          setEditingServiceId(null);
+                          setServiceForm({
+                            titleMr: '',
+                            titleEn: '',
+                            tagMr: 'डिजिटल सेवा',
+                            tagEn: 'Digital Service',
+                            descMr: '',
+                            descEn: '',
+                            softwareDownloadUrl: '',
+                            icon: 'fa-solid fa-globe',
+                            accent: '#1E74C5',
+                          });
+                        }}
                         className="min-h-[44px] px-4 py-2.5 bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg cursor-pointer"
                       >
                         {isMr ? 'रद्द' : 'Cancel'}
@@ -1956,7 +2018,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </div>
                 <div className="divide-y divide-[#E2E8F0]">
                   {services.map((svc) => (
-                    <div key={svc.id} className="p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div
+                      key={svc.id}
+                      className={`p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${
+                        editingServiceId === svc.id ? 'bg-[#EBF4FF]/40' : ''
+                      }`}
+                    >
                       <div className="flex items-start gap-3">
                         <div
                           className="w-10 h-10 rounded-lg flex items-center justify-center text-white shrink-0"
@@ -1965,9 +2032,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           <i className={svc.icon} />
                         </div>
                         <div>
-                          <p className="font-bold text-sm text-[#0F294A]">
-                            {isMr ? svc.titleMr : svc.titleEn}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-bold text-sm text-[#0F294A]">
+                              {isMr ? svc.titleMr : svc.titleEn}
+                            </p>
+                            {svc.softwareDownloadUrl && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803d] text-[10px] font-semibold">
+                                <i className="fa-solid fa-download" />
+                                {isMr ? 'सॉफ्टवेअर लिंक जोडली' : 'Download Linked'}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-xs text-slate-500 mt-0.5">
                             {isMr ? svc.descMr : svc.descEn}
                           </p>
@@ -1985,6 +2060,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               tagEn: svc.tagEn,
                               descMr: svc.descMr,
                               descEn: svc.descEn,
+                              softwareDownloadUrl: svc.softwareDownloadUrl || '',
                               icon: svc.icon,
                               accent: svc.accent,
                             });
@@ -2125,6 +2201,28 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       className="w-full px-3 py-2 text-xs font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
                     />
                   </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                      <i className="fa-brands fa-google-drive text-[#1E74C5] mr-1" />
+                      {isMr
+                        ? 'सॉफ्टवेअर डाउनलोड लिंक (Google Drive URL)'
+                        : 'Software Download Link (Google Drive URL)'}
+                    </label>
+                    <input
+                      type="url"
+                      value={pkgForm.softwareDownloadUrl}
+                      onChange={(e) =>
+                        setPkgForm({ ...pkgForm, softwareDownloadUrl: e.target.value })
+                      }
+                      placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
+                      className="w-full px-3 py-2 text-xs font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      {isMr
+                        ? 'ग्राहक पॅकेज/सेवेवर क्लिक करून हे सॉफ्टवेअर डाउनलोड करू शकतात.'
+                        : 'Customers clicking this package can download the software from Drive.'}
+                    </p>
+                  </div>
                   <label className="flex items-center gap-2 text-xs font-semibold text-[#0F294A] cursor-pointer">
                     <input
                       type="checkbox"
@@ -2161,6 +2259,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             descEn: '',
                             featuresMrText: 'रिस्पॉन्सिव्ह डिझाईन\nमराठी व इंग्रजी सपोर्ट\n३ दिवसांत डिलिव्हरी',
                             featuresEnText: 'Responsive design\nMarathi & English support\n3-day delivery',
+                            softwareDownloadUrl: '',
                             highlight: false,
                           });
                         }}
@@ -2195,13 +2294,19 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       }`}
                     >
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <p className="font-bold text-sm text-[#0F294A]">
                             {isMr ? pkg.nameMr : pkg.nameEn}
                           </p>
                           {pkg.highlight && (
                             <span className="px-2 py-0.5 bg-[#F26A1B] text-white text-[10px] font-bold rounded-full">
                               Popular
+                            </span>
+                          )}
+                          {pkg.softwareDownloadUrl && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803d] text-[10px] font-semibold">
+                              <i className="fa-solid fa-download" />
+                              {isMr ? 'सॉफ्टवेअर लिंक' : 'Software Link'}
                             </span>
                           )}
                         </div>
@@ -2226,6 +2331,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               descEn: pkg.descEn,
                               featuresMrText: pkg.featuresMr.join('\n'),
                               featuresEnText: pkg.featuresEn.join('\n'),
+                              softwareDownloadUrl: pkg.softwareDownloadUrl || '',
                               highlight: pkg.highlight,
                             });
                           }}

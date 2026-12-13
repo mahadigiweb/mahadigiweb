@@ -65,9 +65,27 @@ function mergeExecutivesById(current: Executive[], incoming: Executive[]): Execu
   return Array.from(map.values());
 }
 
+function getInitialPublicView(): AppView {
+  try {
+    const viewParam = new URLSearchParams(window.location.search).get('view');
+    if (
+      viewParam === 'home' ||
+      viewParam === 'services' ||
+      viewParam === 'demos' ||
+      viewParam === 'pricing' ||
+      viewParam === 'sales-login'
+    ) {
+      return viewParam;
+    }
+  } catch {
+    // Ignore URL parsing errors
+  }
+  return 'home';
+}
+
 function DigiwebPortalApp() {
   const [lang, setLang] = useState<Lang>('mr');
-  const [activeView, setActiveView] = useState<AppView>('home');
+  const [activeView, setActiveView] = useState<AppView>(() => getInitialPublicView());
   const [searchQuery, setSearchQuery] = useState('');
   const [state, setState] = useState<PortalState>(() => loadPortalState());
   const stateRef = useRef<PortalState>(state);
@@ -816,6 +834,7 @@ function DigiwebPortalApp() {
         {activeView === 'home' && (
           <HomePage
             lang={lang}
+            brandTitle={lang === 'mr' ? state.brand.titleMr : state.brand.titleEn}
             slides={state.heroSlides}
             services={state.services}
             onSwitchView={switchView}
@@ -830,6 +849,7 @@ function DigiwebPortalApp() {
           <ServicesPage
             lang={lang}
             searchQuery={searchQuery}
+            brandTitle={lang === 'mr' ? state.brand.titleMr : state.brand.titleEn}
             services={state.services}
             onOpenBookModal={(svc) => {
               setBookDefaultService(svc);
@@ -855,6 +875,7 @@ function DigiwebPortalApp() {
           <PricingPage
             lang={lang}
             searchQuery={searchQuery}
+            brandTitle={lang === 'mr' ? state.brand.titleMr : state.brand.titleEn}
             packages={state.packages}
             onOpenBookModal={(svc) => {
               setBookDefaultService(svc);

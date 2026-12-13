@@ -248,7 +248,7 @@ service cloud.firestore {
 
     function isValidPortalServiceItem(data) {
       return data.keys().hasAll(['id', 'icon', 'accent', 'titleMr', 'titleEn', 'descMr', 'descEn', 'tagMr', 'tagEn', 'order', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'icon', 'accent', 'titleMr', 'titleEn', 'descMr', 'descEn', 'tagMr', 'tagEn', 'order', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'icon', 'accent', 'titleMr', 'titleEn', 'descMr', 'descEn', 'tagMr', 'tagEn', 'softwareDownloadUrl', 'order', 'updatedAt']) &&
         isValidId(data.id) &&
         data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 80 &&
         data.accent is string && data.accent.size() >= 4 && data.accent.size() <= 20 &&
@@ -258,13 +258,14 @@ service cloud.firestore {
         data.descEn is string && data.descEn.size() <= 600 &&
         data.tagMr is string && data.tagMr.size() >= 1 && data.tagMr.size() <= 60 &&
         data.tagEn is string && data.tagEn.size() >= 1 && data.tagEn.size() <= 60 &&
+        (!('softwareDownloadUrl' in data) || (data.softwareDownloadUrl is string && data.softwareDownloadUrl.size() <= 500 && (data.softwareDownloadUrl == '' || data.softwareDownloadUrl.matches('^https?://.*')))) &&
         data.order is number && data.order >= 0 && data.order <= 1000 &&
         data.updatedAt is timestamp;
     }
 
     function isValidPortalPackageItem(data) {
       return data.keys().hasAll(['id', 'nameMr', 'nameEn', 'priceMr', 'priceEn', 'descMr', 'descEn', 'featuresMr', 'featuresEn', 'highlight', 'order', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'nameMr', 'nameEn', 'priceMr', 'priceEn', 'descMr', 'descEn', 'featuresMr', 'featuresEn', 'highlight', 'order', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nameMr', 'nameEn', 'priceMr', 'priceEn', 'descMr', 'descEn', 'featuresMr', 'featuresEn', 'softwareDownloadUrl', 'highlight', 'order', 'updatedAt']) &&
         isValidId(data.id) &&
         data.nameMr is string && data.nameMr.size() >= 1 && data.nameMr.size() <= 120 &&
         data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 120 &&
@@ -276,6 +277,7 @@ service cloud.firestore {
         (data.featuresMr.size() == 0 || (data.featuresMr[0] is string && data.featuresMr[0].size() <= 160)) &&
         data.featuresEn is list && data.featuresEn.size() <= 20 &&
         (data.featuresEn.size() == 0 || (data.featuresEn[0] is string && data.featuresEn[0].size() <= 160)) &&
+        (!('softwareDownloadUrl' in data) || (data.softwareDownloadUrl is string && data.softwareDownloadUrl.size() <= 500 && (data.softwareDownloadUrl == '' || data.softwareDownloadUrl.matches('^https?://.*')))) &&
         data.highlight is bool &&
         data.order is number && data.order >= 0 && data.order <= 1000 &&
         data.updatedAt is timestamp;

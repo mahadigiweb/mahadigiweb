@@ -39,6 +39,7 @@ import {
   WorkLogEntry,
   getWorkCommission,
   hashOfficerPassword,
+  sanitizeSoftwareUrl,
 } from '../data/digiwebStore';
 import { ADMIN_EMAIL, db, handleFirestoreError, OperationType } from './firebase';
 
@@ -173,6 +174,7 @@ export async function ensureSeededInFirestore(currentState: PortalState): Promis
         descEn: clampStr(svc.descEn || svc.descMr, 600),
         tagMr: clampStr(svc.tagMr, 60, 'सेवा'),
         tagEn: clampStr(svc.tagEn || svc.tagMr, 60, 'Service'),
+        softwareDownloadUrl: sanitizeSoftwareUrl(svc.softwareDownloadUrl),
         order: i + 1,
         updatedAt: serverTimestamp(),
       });
@@ -190,6 +192,7 @@ export async function ensureSeededInFirestore(currentState: PortalState): Promis
         descEn: clampStr(pkg.descEn || pkg.descMr, 360),
         featuresMr: pkg.featuresMr.slice(0, 20).map((f) => clampStr(f, 160)),
         featuresEn: pkg.featuresEn.slice(0, 20).map((f) => clampStr(f, 160)),
+        softwareDownloadUrl: sanitizeSoftwareUrl(pkg.softwareDownloadUrl),
         highlight: Boolean(pkg.highlight),
         order: i + 1,
         updatedAt: serverTimestamp(),
@@ -355,6 +358,8 @@ export function subscribePublicPortalData(
             descEn: v.descEn || '',
             tagMr: v.tagMr || '',
             tagEn: v.tagEn || '',
+            softwareDownloadUrl:
+              typeof v.softwareDownloadUrl === 'string' ? v.softwareDownloadUrl : '',
           };
         });
         callbacks.onServices(items);
@@ -380,6 +385,8 @@ export function subscribePublicPortalData(
             descEn: v.descEn || '',
             featuresMr: Array.isArray(v.featuresMr) ? v.featuresMr : [],
             featuresEn: Array.isArray(v.featuresEn) ? v.featuresEn : [],
+            softwareDownloadUrl:
+              typeof v.softwareDownloadUrl === 'string' ? v.softwareDownloadUrl : '',
             highlight: Boolean(v.highlight),
           };
         });
@@ -906,6 +913,7 @@ export async function syncServicesToFirestore(services: PortalService[]): Promis
         descEn: clampStr(svc.descEn || svc.descMr, 600),
         tagMr: clampStr(svc.tagMr, 60, 'सेवा'),
         tagEn: clampStr(svc.tagEn || svc.tagMr, 60, 'Service'),
+        softwareDownloadUrl: sanitizeSoftwareUrl(svc.softwareDownloadUrl),
         order: idx + 1,
         updatedAt: serverTimestamp(),
       });
@@ -941,6 +949,7 @@ export async function syncPackagesToFirestore(packages: PricingPackage[]): Promi
         descEn: clampStr(pkg.descEn || pkg.descMr, 360),
         featuresMr: pkg.featuresMr.slice(0, 20).map((f) => clampStr(f, 160)),
         featuresEn: pkg.featuresEn.slice(0, 20).map((f) => clampStr(f, 160)),
+        softwareDownloadUrl: sanitizeSoftwareUrl(pkg.softwareDownloadUrl),
         highlight: Boolean(pkg.highlight),
         order: idx + 1,
         updatedAt: serverTimestamp(),

@@ -1,8 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { AppView, HeroSlide, Lang, PortalService } from '../data/digiwebStore';
+import {
+  AppView,
+  HeroSlide,
+  Lang,
+  PortalService,
+  buildServiceWhatsAppShareUrl,
+  getSoftwareDownloadHref,
+} from '../data/digiwebStore';
 
 interface HomePageProps {
   lang: Lang;
+  brandTitle: string;
   slides: HeroSlide[];
   services: PortalService[];
   onSwitchView: (view: AppView) => void;
@@ -11,6 +19,7 @@ interface HomePageProps {
 
 export const HomePage: React.FC<HomePageProps> = ({
   lang,
+  brandTitle,
   slides,
   services,
   onSwitchView,
@@ -21,6 +30,9 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [activeIndex, setActiveIndex] = useState(0);
   const [autoPlay, setAutoPlay] = useState(true);
   const [failedSlides, setFailedSlides] = useState<Record<string, boolean>>({});
+  const [selectedService, setSelectedService] = useState<PortalService | null>(null);
+  const shareUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/?view=services` : '';
 
   useEffect(() => {
     if (activeIndex >= sortedSlides.length) {
@@ -225,29 +237,38 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-          {previewServices.map((svc) => (
-            <button
-              key={svc.id}
-              type="button"
-              onClick={() => onOpenBookModal(svc.titleMr)}
-              className="text-left bg-white border border-[#E2E8F0] hover:border-[#1E74C5] rounded-xl p-5 shadow-xs hover:shadow-md transition-all cursor-pointer flex items-start gap-3.5 group"
-            >
-              <div
-                className="w-11 h-11 rounded-xl flex items-center justify-center text-white text-lg shrink-0 mt-0.5"
-                style={{ backgroundColor: svc.accent || '#1E74C5' }}
+          {previewServices.map((svc) => {
+            const hasDownload = Boolean(getSoftwareDownloadHref(svc.softwareDownloadUrl));
+            return (
+              <button
+                key={svc.id}
+                type="button"
+                onClick={() => setSelectedService(svc)}
+                className="text-left bg-white border border-[#E2E8F0] hover:border-[#1E74C5] rounded-xl p-5 shadow-xs hover:shadow-md transition-all cursor-pointer flex items-start gap-3.5 group"
               >
-                <i className={svc.icon || 'fa-solid fa-globe'} />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-base sm:text-lg font-bold text-[#0F294A] group-hover:text-[#1E74C5] leading-snug mb-1 font-khand">
-                  {isMr ? svc.titleMr : svc.titleEn}
-                </h3>
-                <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
-                  {isMr ? svc.descMr : svc.descEn}
-                </p>
-              </div>
-            </button>
-          ))}
+                <div
+                  className="w-11 h-11 rounded-xl flex items-center justify-center text-white text-lg shrink-0 mt-0.5"
+                  style={{ backgroundColor: svc.accent || '#1E74C5' }}
+                >
+                  <i className={svc.icon || 'fa-solid fa-globe'} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-base sm:text-lg font-bold text-[#0F294A] group-hover:text-[#1E74C5] leading-snug mb-1 font-khand">
+                    {isMr ? svc.titleMr : svc.titleEn}
+                  </h3>
+                  <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
+                    {isMr ? svc.descMr : svc.descEn}
+                  </p>
+                  {hasDownload && (
+                    <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#1E74C5]">
+                      <i className="fa-solid fa-cloud-arrow-down" />
+                      {isMr ? 'सॉफ्टवेअर डाउनलोड उपलब्ध' : 'Software Download'}
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -320,6 +341,96 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
       </section>
+
+      {/* Service Details & Software Download Modal */}
+      {selectedService && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0F294A]/65 flex items-center justify-center p-4"
+          onClick={() => setSelectedService(null)}
+        >
+          <div
+            className="bg-white border border-[#E2E8F0] rounded-2xl shadow-xl max-w-lg w-full overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-[#0F294A] text-white px-6 py-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-10 h-10 rounded-lg flex items-center justify-center text-white shrink-0"
+                  style={{ backgroundColor: selectedService.accent || '#1E74C5' }}
+                >
+                  <i className={selectedService.icon || 'fa-solid fa-globe'} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] text-sky-300 font-semibold">
+                    {isMr ? selectedService.tagMr : selectedService.tagEn}
+                  </p>
+                  <h3 className="text-lg font-bold font-khand truncate">
+                    {isMr ? selectedService.titleMr : selectedService.titleEn}
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedService(null)}
+                aria-label="Close"
+                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white shrink-0 cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <p className="text-sm text-slate-600 leading-relaxed">
+                {isMr ? selectedService.descMr : selectedService.descEn}
+              </p>
+
+              {getSoftwareDownloadHref(selectedService.softwareDownloadUrl) ? (
+                <a
+                  href={getSoftwareDownloadHref(selectedService.softwareDownloadUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3 px-4 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
+                >
+                  <i className="fa-brands fa-google-drive text-base" />
+                  <span>
+                    {isMr ? 'सॉफ्टवेअर डाउनलोड करा (Google Drive)' : 'Download Software (Drive)'}
+                  </span>
+                </a>
+              ) : (
+                <div className="bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-xs text-slate-500">
+                  {isMr
+                    ? 'या सेवेसाठी Admin पॅनेलमधून Google Drive सॉफ्टवेअर डाउनलोड लिंक जोडता येते.'
+                    : 'No software download link attached to this service yet.'}
+                </div>
+              )}
+
+              <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
+                <a
+                  href={buildServiceWhatsAppShareUrl(selectedService, brandTitle, shareUrl, lang)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2.5 px-4 bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs sm:text-sm font-semibold rounded-lg inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  <i className="fa-brands fa-whatsapp text-lg" />
+                  <span>{isMr ? 'WhatsApp वर शेअर करा' : 'Share on WhatsApp'}</span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const title = selectedService.titleMr;
+                    setSelectedService(null);
+                    onOpenBookModal(title);
+                  }}
+                  className="w-full py-2.5 px-4 bg-[#F26A1B] hover:bg-[#d95b12] text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                >
+                  {isMr ? 'ही सेवा बुक करा' : 'Book This Service'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 };

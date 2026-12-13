@@ -47,6 +47,7 @@ export interface PortalService {
   descEn: string;
   tagMr: string;
   tagEn: string;
+  softwareDownloadUrl?: string;
 }
 
 export interface PricingPackage {
@@ -60,6 +61,7 @@ export interface PricingPackage {
   featuresMr: string[];
   featuresEn: string[];
   highlight: boolean;
+  softwareDownloadUrl?: string;
 }
 
 export interface DigitalDemo {
@@ -127,6 +129,109 @@ export function formatWhatsAppHref(rawNumber: string): string {
   if (!digits) return '';
   const normalized = digits.length === 10 ? `91${digits}` : digits;
   return `https://wa.me/${normalized}`;
+}
+
+export function sanitizeSoftwareUrl(rawUrl?: string): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (/^(javascript|data|vbscript|file):/i.test(trimmed)) return '';
+  let candidate = trimmed;
+  if (!/^https?:\/\//i.test(candidate)) {
+    if (/^[a-z0-9.-]+\.[a-z]{2,}/i.test(candidate)) {
+      candidate = `https://${candidate}`;
+    } else {
+      return '';
+    }
+  }
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+    return parsed.toString().slice(0, 500);
+  } catch {
+    return '';
+  }
+}
+
+export function getSoftwareDownloadHref(rawUrl?: string): string {
+  const clean = sanitizeSoftwareUrl(rawUrl);
+  if (!clean) return '';
+  // Convert Google Drive file view links to direct download while keeping folder/other links intact
+  const fileMatch = clean.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (fileMatch && fileMatch[1]) {
+    return `https://drive.google.com/uc?export=download&id=${fileMatch[1]}`;
+  }
+  const openMatch = clean.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+  if (openMatch && openMatch[1]) {
+    return `https://drive.google.com/uc?export=download&id=${openMatch[1]}`;
+  }
+  return clean;
+}
+
+export function buildPackageWhatsAppShareUrl(
+  pkg: PricingPackage,
+  brandTitle: string,
+  websiteUrl: string,
+  lang: Lang
+): string {
+  const isMr = lang === 'mr';
+  const title = isMr ? pkg.nameMr : pkg.nameEn;
+  const price = isMr ? pkg.priceMr : pkg.priceEn;
+  const desc = isMr ? pkg.descMr : pkg.descEn;
+  const feats = (isMr ? pkg.featuresMr : pkg.featuresEn).slice(0, 5);
+  const featLines = feats.map((f) => `✅ ${f}`).join('\n');
+  const dl = getSoftwareDownloadHref(pkg.softwareDownloadUrl);
+
+  const lines = isMr
+    ? [
+        `*${brandTitle}* — व्यवसाय पॅकेज`,
+        `📦 *${title}* (${price})`,
+        desc ? `${desc}` : '',
+        featLines ? `\n${featLines}` : '',
+        dl ? `\n📥 सॉफ्टवेअर डाउनलोड: ${dl}` : '',
+        `\n🌐 वेबसाईट लिंक: ${websiteUrl}`,
+      ]
+    : [
+        `*${brandTitle}* — Business Package`,
+        `📦 *${title}* (${price})`,
+        desc ? `${desc}` : '',
+        featLines ? `\n${featLines}` : '',
+        dl ? `\n📥 Software Download: ${dl}` : '',
+        `\n🌐 Website Link: ${websiteUrl}`,
+      ];
+
+  const text = lines.filter(Boolean).join('\n');
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+export function buildServiceWhatsAppShareUrl(
+  svc: PortalService,
+  brandTitle: string,
+  websiteUrl: string,
+  lang: Lang
+): string {
+  const isMr = lang === 'mr';
+  const title = isMr ? svc.titleMr : svc.titleEn;
+  const desc = isMr ? svc.descMr : svc.descEn;
+  const dl = getSoftwareDownloadHref(svc.softwareDownloadUrl);
+
+  const lines = isMr
+    ? [
+        `*${brandTitle}* — डिजिटल सेवा`,
+        `🔹 *${title}*`,
+        desc ? `${desc}` : '',
+        dl ? `\n📥 सॉफ्टवेअर डाउनलोड: ${dl}` : '',
+        `\n🌐 वेबसाईट लिंक: ${websiteUrl}`,
+      ]
+    : [
+        `*${brandTitle}* — Digital Service`,
+        `🔹 *${title}*`,
+        desc ? `${desc}` : '',
+        dl ? `\n📥 Software Download: ${dl}` : '',
+        `\n🌐 Website Link: ${websiteUrl}`,
+      ];
+
+  const text = lines.filter(Boolean).join('\n');
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
 export interface PayoutRecord {
