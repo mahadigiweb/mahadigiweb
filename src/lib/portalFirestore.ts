@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDoc,
   getDocs,
   limit,
@@ -19,6 +20,8 @@ import {
   DEFAULT_ADMIN_PASSWORD_HASH,
   DigitalDemo,
   DISTRICT_CODES,
+  DownloadCountByItem,
+  DownloadStats,
   Executive,
   HeroSlide,
   INITIAL_BRAND,
@@ -34,8 +37,11 @@ import {
   PortalService,
   PortalState,
   PricingPackage,
+  RecentDownloadItem,
+  RecentVisitItem,
   ServiceInquiry,
   TaskType,
+  VisitorStats,
   WorkLogEntry,
   getWorkCommission,
   hashOfficerPassword,
@@ -844,6 +850,205 @@ export async function completeInquiryInFirestore(
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `portal_inquiries/${iid}`);
   }
+}
+
+// --- Privacy-Safe Website Visitor Tracking & Analytics ---
+
+const VISIT_SESSION_KEY = 'mahadigiweb_visit_session_v1';
+const VISIT_UNIQUE_KEY = 'mahadigiweb_unique_visitor_v1';
+
+export function getLocalDateKey(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export async function recordPortalVisitInFirestore(page: string): Promise<RecentVisitItem | null> {
+  try {
+    if (typeof window === 'undefined') return null;
+    if (window.sessionStorage.getItem(VISIT_SESSION_KEY)) return null;
+    window.sessionStorage.setItem(VISIT_SESSION_KEY, '1');
+
+    const isUniqueVisitor = !window.localStorage.getItem(VISIT_UNIQUE_KEY);
+    if (isUniqueVisitor) {
+      window.localStorage.setItem(VISIT_UNIQUE_KEY, '1');
+    }
+
+    const deviceType: 'mobile' | 'desktop' = window.innerWidth < 768 ? 'mobile' : 'desktop';
+    const visitDate = getLocalDateKey();
+    const vid = toSafeId(`VIS-${Date.now()}-${Math.floor(100 + Math.random() * 899)}`);
+    const cleanPage = clampStr(page || 'home', 30, 'home');
+
+    await setDoc(doc(db, 'portal_visits', vid), {
+      id: vid,
+      visitDate,
+      page: cleanPage,
+      isUniqueVisitor,
+      deviceType,
+      createdAt: serverTimestamp(),
+    });
+
+    return {
+      id: vid,
+      visitDate,
+      page: cleanPage,
+      isUniqueVisitor,
+      deviceType,
+      createdAt: new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchVisitorStatsFromFirestore(): Promise<VisitorStats> {
+  const visitsCol = collection(db, 'portal_visits');
+  const todayKey = getLocalDateKey();
+
+  const [totalSnap, uniqueSnap, todaySnap, mobileSnap, recentSnap] = await Promise.all([
+    getCountFromServer(visitsCol),
+    getCountFromServer(query(visitsCol, where('isUniqueVisitor', '==', true))),
+    getCountFromServer(query(visitsCol, where('visitDate', '==', todayKey))),
+    getCountFromServer(query(visitsCol, where('deviceType', '==', 'mobile'))),
+    getDocs(query(visitsCol, orderBy('createdAt', 'desc'), limit(15))),
+  ]);
+
+  const totalVisits = totalSnap.data().count;
+  const uniqueVisitors = uniqueSnap.data().count;
+  const todayVisits = todaySnap.data().count;
+  const mobileVisits = mobileSnap.data().count;
+  const desktopVisits = Math.max(0, totalVisits - mobileVisits);
+
+  const recentVisits: RecentVisitItem[] = recentSnap.docs.map((d) => {
+    const v = d.data();
+    let createdIso = new Date().toISOString();
+    if (typeof v.createdAt === 'string') {
+      createdIso = v.createdAt;
+    } else if (
+      v.createdAt &&
+      typeof v.createdAt === 'object' &&
+      typeof (v.createdAt as { toDate?: () => Date }).toDate === 'function'
+    ) {
+      createdIso = (v.createdAt as { toDate: () => Date }).toDate().toISOString();
+    }
+    return {
+      id: v.id || d.id,
+      visitDate: typeof v.visitDate === 'string' ? v.visitDate : todayKey,
+      page: typeof v.page === 'string' ? v.page : 'home',
+      isUniqueVisitor: Boolean(v.isUniqueVisitor),
+      deviceType: v.deviceType === 'mobile' ? 'mobile' : 'desktop',
+      createdAt: createdIso,
+    };
+  });
+
+  return {
+    totalVisits,
+    uniqueVisitors,
+    todayVisits,
+    mobileVisits,
+    desktopVisits,
+    recentVisits,
+    lastRefreshedAt: new Date().toISOString(),
+  };
+}
+
+export async function recordSoftwareDownloadInFirestore(input: {
+  itemId: string;
+  itemType: 'service' | 'package';
+  itemName: string;
+}): Promise<RecentDownloadItem | null> {
+  try {
+    const deviceType: 'mobile' | 'desktop' =
+      typeof window !== 'undefined' && window.innerWidth < 768 ? 'mobile' : 'desktop';
+    const downloadDate = getLocalDateKey();
+    const did = toSafeId(`DWN-${Date.now()}-${Math.floor(100 + Math.random() * 899)}`);
+    const cleanItemId = toSafeId(input.itemId);
+    const cleanItemName = clampStr(input.itemName, 140, 'Software');
+
+    await setDoc(doc(db, 'portal_downloads', did), {
+      id: did,
+      itemId: cleanItemId,
+      itemType: input.itemType,
+      itemName: cleanItemName,
+      downloadDate,
+      deviceType,
+      createdAt: serverTimestamp(),
+    });
+
+    return {
+      id: did,
+      itemId: cleanItemId,
+      itemType: input.itemType,
+      itemName: cleanItemName,
+      downloadDate,
+      deviceType,
+      createdAt: new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchDownloadStatsFromFirestore(): Promise<DownloadStats> {
+  const downloadsCol = collection(db, 'portal_downloads');
+  const todayKey = getLocalDateKey();
+
+  const [totalSnap, todaySnap, recentSnap] = await Promise.all([
+    getCountFromServer(downloadsCol),
+    getCountFromServer(query(downloadsCol, where('downloadDate', '==', todayKey))),
+    getDocs(query(downloadsCol, orderBy('createdAt', 'desc'), limit(60))),
+  ]);
+
+  const totalDownloads = totalSnap.data().count;
+  const todayDownloads = todaySnap.data().count;
+
+  const countMap = new Map<string, DownloadCountByItem>();
+  const recentDownloads: RecentDownloadItem[] = recentSnap.docs.map((d) => {
+    const v = d.data();
+    let createdIso = new Date().toISOString();
+    if (typeof v.createdAt === 'string') {
+      createdIso = v.createdAt;
+    } else if (
+      v.createdAt &&
+      typeof v.createdAt === 'object' &&
+      typeof (v.createdAt as { toDate?: () => Date }).toDate === 'function'
+    ) {
+      createdIso = (v.createdAt as { toDate: () => Date }).toDate().toISOString();
+    }
+    const itemName = typeof v.itemName === 'string' ? v.itemName : 'Software';
+    const itemType: 'service' | 'package' = v.itemType === 'package' ? 'package' : 'service';
+
+    const mapKey = `${itemType}::${itemName}`;
+    const existingItem = countMap.get(mapKey);
+    if (existingItem) {
+      existingItem.count += 1;
+    } else {
+      countMap.set(mapKey, { itemName, itemType, count: 1 });
+    }
+
+    return {
+      id: v.id || d.id,
+      itemId: typeof v.itemId === 'string' ? v.itemId : '',
+      itemType,
+      itemName,
+      downloadDate: typeof v.downloadDate === 'string' ? v.downloadDate : todayKey,
+      deviceType: v.deviceType === 'mobile' ? 'mobile' : 'desktop',
+      createdAt: createdIso,
+    };
+  });
+
+  const topItems = Array.from(countMap.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 8);
+
+  return {
+    totalDownloads,
+    todayDownloads,
+    topItems,
+    recentDownloads: recentDownloads.slice(0, 15),
+    lastRefreshedAt: new Date().toISOString(),
+  };
 }
 
 // --- Admin Cloud Sync Mutations (Requires Firebase Google Admin Session) ---

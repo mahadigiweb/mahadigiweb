@@ -386,6 +386,29 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidPortalVisit(data) {
+      return data.keys().hasAll(['id', 'visitDate', 'page', 'isUniqueVisitor', 'deviceType', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'visitDate', 'page', 'isUniqueVisitor', 'deviceType', 'createdAt']) &&
+        isValidId(data.id) &&
+        data.visitDate is string && data.visitDate.size() == 10 && data.visitDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.page is string && data.page.size() >= 1 && data.page.size() <= 30 &&
+        data.isUniqueVisitor is bool &&
+        data.deviceType in ['mobile', 'desktop'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPortalDownload(data) {
+      return data.keys().hasAll(['id', 'itemId', 'itemType', 'itemName', 'downloadDate', 'deviceType', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'itemId', 'itemType', 'itemName', 'downloadDate', 'deviceType', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.itemId) &&
+        data.itemType in ['service', 'package'] &&
+        data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 140 &&
+        data.downloadDate is string && data.downloadDate.size() == 10 && data.downloadDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.deviceType in ['mobile', 'desktop'] &&
+        data.createdAt is timestamp;
+    }
+
     // --- Existing Collection Rules ---
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminId));
@@ -742,6 +765,22 @@ service cloud.firestore {
       allow update: if isValidId(inquiryId) && isAdmin() && isValidPortalInquiry(incoming()) &&
         incoming().id == existing().id &&
         incoming().createdAt == existing().createdAt;
+    }
+
+    match /portal_visits/{visitId} {
+      allow get, delete: if isValidId(visitId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(visitId) && isValidPortalVisit(incoming()) &&
+        incoming().id == visitId &&
+        incoming().createdAt == request.time;
+    }
+
+    match /portal_downloads/{downloadId} {
+      allow get, delete: if isValidId(downloadId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(downloadId) && isValidPortalDownload(incoming()) &&
+        incoming().id == downloadId &&
+        incoming().createdAt == request.time;
     }
   }
 }

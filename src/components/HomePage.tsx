@@ -4,6 +4,7 @@ import {
   HeroSlide,
   Lang,
   PortalService,
+  buildPortalWhatsAppShareUrl,
   buildServiceWhatsAppShareUrl,
   getSoftwareDownloadHref,
 } from '../data/digiwebStore';
@@ -15,6 +16,11 @@ interface HomePageProps {
   services: PortalService[];
   onSwitchView: (view: AppView) => void;
   onOpenBookModal: (service?: string) => void;
+  onTrackSoftwareDownload?: (item: {
+    itemId: string;
+    itemType: 'service' | 'package';
+    itemName: string;
+  }) => void;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
@@ -24,8 +30,10 @@ export const HomePage: React.FC<HomePageProps> = ({
   services,
   onSwitchView,
   onOpenBookModal,
+  onTrackSoftwareDownload,
 }) => {
   const isMr = lang === 'mr';
+  const [linkCopied, setLinkCopied] = useState(false);
   const sortedSlides = [...slides].sort((a, b) => a.order - b.order);
   const [activeIndex, setActiveIndex] = useState(0);
   const [autoPlay, setAutoPlay] = useState(true);
@@ -340,6 +348,62 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Share & Business Growth Strip */}
+        <div className="mt-5 bg-gradient-to-r from-[#0F294A] to-[#173d6e] text-white rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1 max-w-2xl">
+            <p className="text-xs font-semibold text-sky-300 uppercase tracking-wide">
+              {isMr ? 'व्यवसाय प्रसार व शेअर करा' : 'Share & Grow Reach'}
+            </p>
+            <h3 className="text-lg sm:text-xl font-bold font-khand">
+              {isMr
+                ? 'आपल्या मित्र, उद्योजक आणि व्यावसायिकांसोबत हे पोर्टल शेअर करा!'
+                : 'Share this digital portal with businesses, schools & dealers across Maharashtra!'}
+            </h3>
+            <p className="text-xs text-slate-200">
+              {isMr
+                ? 'फक्त एका क्लिकमध्ये WhatsApp वर वेबसाईट लिंक व सेवांची माहिती पाठवा आणि आमच्याशी जोडले जा.'
+                : 'Share our portal link directly on WhatsApp or copy the website URL to promote digital services.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <a
+              href={buildPortalWhatsAppShareUrl(
+                brandTitle,
+                typeof window !== 'undefined' ? window.location.origin : '',
+                lang
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[42px] px-4 py-2.5 bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs sm:text-sm font-semibold rounded-xl inline-flex items-center gap-2 transition-colors"
+            >
+              <i className="fa-brands fa-whatsapp text-lg" />
+              <span>{isMr ? 'WhatsApp वर शेअर करा' : 'Share on WhatsApp'}</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== 'undefined' && navigator.clipboard) {
+                  void navigator.clipboard.writeText(window.location.origin);
+                  setLinkCopied(true);
+                  setTimeout(() => setLinkCopied(false), 2500);
+                }
+              }}
+              className="min-h-[42px] px-4 py-2.5 bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs sm:text-sm font-semibold rounded-xl inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <i className={`fa-solid ${linkCopied ? 'fa-check text-[#22C55E]' : 'fa-link'}`} />
+              <span>
+                {linkCopied
+                  ? isMr
+                    ? 'लिंक कॉपी झाली!'
+                    : 'Link Copied!'
+                  : isMr
+                  ? 'वेबसाईट लिंक कॉपी करा'
+                  : 'Copy Website Link'}
+              </span>
+            </button>
+          </div>
+        </div>
       </section>
 
       {/* Service Details & Software Download Modal */}
@@ -389,6 +453,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                   href={getSoftwareDownloadHref(selectedService.softwareDownloadUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() =>
+                    onTrackSoftwareDownload?.({
+                      itemId: selectedService.id,
+                      itemType: 'service',
+                      itemName: selectedService.titleMr || selectedService.titleEn,
+                    })
+                  }
                   className="w-full py-3 px-4 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
                 >
                   <i className="fa-brands fa-google-drive text-base" />

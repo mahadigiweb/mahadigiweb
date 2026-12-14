@@ -12,6 +12,11 @@ interface PricingPageProps {
   brandTitle: string;
   packages: PricingPackage[];
   onOpenBookModal: (service?: string) => void;
+  onTrackSoftwareDownload?: (item: {
+    itemId: string;
+    itemType: 'service' | 'package';
+    itemName: string;
+  }) => void;
 }
 
 export const PricingPage: React.FC<PricingPageProps> = ({
@@ -20,6 +25,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
   brandTitle,
   packages,
   onOpenBookModal,
+  onTrackSoftwareDownload,
 }) => {
   const isMr = lang === 'mr';
   const [selectedPkg, setSelectedPkg] = useState<PricingPackage | null>(null);
@@ -127,6 +133,13 @@ export const PricingPage: React.FC<PricingPageProps> = ({
                         target="_blank"
                         rel="noopener noreferrer"
                         download
+                        onClick={() =>
+                          onTrackSoftwareDownload?.({
+                            itemId: pkg.id,
+                            itemType: 'package',
+                            itemName: pkg.nameMr || pkg.nameEn,
+                          })
+                        }
                         className={`w-full py-3 px-4 text-sm font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-2 ${
                           pkg.highlight
                             ? 'bg-[#F26A1B] hover:bg-[#d95b12] text-white'
@@ -227,6 +240,13 @@ export const PricingPage: React.FC<PricingPageProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   download
+                  onClick={() =>
+                    onTrackSoftwareDownload?.({
+                      itemId: selectedPkg.id,
+                      itemType: 'package',
+                      itemName: selectedPkg.nameMr || selectedPkg.nameEn,
+                    })
+                  }
                   className="w-full py-3 px-4 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
                 >
                   <i className="fa-brands fa-google-drive text-base" />

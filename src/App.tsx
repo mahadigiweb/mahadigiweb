@@ -14,6 +14,9 @@ import {
   AppView,
   BrandSettings,
   DigitalDemo,
+  DownloadStats,
+  EMPTY_DOWNLOAD_STATS,
+  EMPTY_VISITOR_STATS,
   Executive,
   hashAdminPassword,
   hashOfficerPassword,
@@ -28,6 +31,7 @@ import {
   savePortalState,
   ServiceInquiry,
   TaskType,
+  VisitorStats,
   WorkLogEntry,
   calculateOfficerCommission,
   formatWhatsAppHref,
@@ -40,8 +44,12 @@ import {
   createInquiryInFirestore,
   createWorkLogInFirestore,
   ensureSeededInFirestore,
+  fetchDownloadStatsFromFirestore,
+  fetchVisitorStatsFromFirestore,
   generateUniqueLoginIdInFirestore,
   lookupOfficerByIdentifierInFirestore,
+  recordPortalVisitInFirestore,
+  recordSoftwareDownloadInFirestore,
   registerOfficerInFirestore,
   rejectWorkInFirestore,
   resetPortalToDefaultsInFirestore,
@@ -107,9 +115,91 @@ function DigiwebPortalApp() {
   const [bookModalOpen, setBookModalOpen] = useState(false);
   const [bookDefaultService, setBookDefaultService] = useState<string | undefined>(undefined);
 
+  // Website Visitor & Software Download Analytics State
+  const [visitorStats, setVisitorStats] = useState<VisitorStats>(EMPTY_VISITOR_STATS);
+  const [visitorStatsLoading, setVisitorStatsLoading] = useState(false);
+  const [downloadStats, setDownloadStats] = useState<DownloadStats>(EMPTY_DOWNLOAD_STATS);
+  const [downloadStatsLoading, setDownloadStatsLoading] = useState(false);
+
+  const refreshVisitorStats = async () => {
+    setVisitorStatsLoading(true);
+    try {
+      const stats = await fetchVisitorStatsFromFirestore();
+      setVisitorStats(stats);
+    } catch (err) {
+      console.warn('Visitor stats fetch skipped:', err);
+    } finally {
+      setVisitorStatsLoading(false);
+    }
+  };
+
+  const refreshDownloadStats = async () => {
+    setDownloadStatsLoading(true);
+    try {
+      const stats = await fetchDownloadStatsFromFirestore();
+      setDownloadStats(stats);
+    } catch (err) {
+      console.warn('Download stats fetch skipped:', err);
+    } finally {
+      setDownloadStatsLoading(false);
+    }
+  };
+
+  const handleTrackSoftwareDownload = (item: {
+    itemId: string;
+    itemType: 'service' | 'package';
+    itemName: string;
+  }) => {
+    void recordSoftwareDownloadInFirestore(item).then((recorded) => {
+      if (!recorded) return;
+      setDownloadStats((prev) => {
+        const existingIdx = prev.topItems.findIndex(
+          (t) => t.itemName === recorded.itemName && t.itemType === recorded.itemType
+        );
+        const nextTop = [...prev.topItems];
+        if (existingIdx >= 0) {
+          nextTop[existingIdx] = {
+            ...nextTop[existingIdx],
+            count: nextTop[existingIdx].count + 1,
+          };
+        } else {
+          nextTop.unshift({
+            itemName: recorded.itemName,
+            itemType: recorded.itemType,
+            count: 1,
+          });
+        }
+        nextTop.sort((a, b) => b.count - a.count);
+        return {
+          ...prev,
+          totalDownloads: prev.totalDownloads + 1,
+          todayDownloads: prev.todayDownloads + 1,
+          topItems: nextTop.slice(0, 8),
+          recentDownloads: [recorded, ...prev.recentDownloads].slice(0, 15),
+        };
+      });
+    });
+  };
+
   useEffect(() => {
     savePortalState(state);
   }, [state]);
+
+  // Record one privacy-safe website visit per browser session
+  useEffect(() => {
+    void recordPortalVisitInFirestore(getInitialPublicView()).then((recorded) => {
+      if (!recorded) return;
+      setVisitorStats((prev) => ({
+        ...prev,
+        totalVisits: prev.totalVisits + 1,
+        uniqueVisitors: prev.uniqueVisitors + (recorded.isUniqueVisitor ? 1 : 0),
+        todayVisits: prev.todayVisits + 1,
+        mobileVisits: prev.mobileVisits + (recorded.deviceType === 'mobile' ? 1 : 0),
+        desktopVisits: prev.desktopVisits + (recorded.deviceType === 'desktop' ? 1 : 0),
+        recentVisits: [recorded, ...prev.recentVisits].slice(0, 15),
+      }));
+    });
+  }, []);
 
   // 1. Public Real-Time Firestore Subscription (CMS, Slides, Services, Pricing, Demos, Admin Access Hash)
   useEffect(() => {
@@ -193,6 +283,10 @@ function DigiwebPortalApp() {
         setState((prev) => ({ ...prev, inquiries }));
       },
     });
+
+    void refreshVisitorStats();
+    void refreshDownloadStats();
+
     return () => unsub();
   }, [firebaseCloudAdmin]);
 
@@ -863,6 +957,7 @@ function DigiwebPortalApp() {
               setBookDefaultService(svc);
               setBookModalOpen(true);
             }}
+            onTrackSoftwareDownload={handleTrackSoftwareDownload}
           />
         )}
 
@@ -877,6 +972,7 @@ function DigiwebPortalApp() {
               setBookModalOpen(true);
             }}
             onSwitchView={switchView}
+            onTrackSoftwareDownload={handleTrackSoftwareDownload}
           />
         )}
 
@@ -902,6 +998,7 @@ function DigiwebPortalApp() {
               setBookDefaultService(svc);
               setBookModalOpen(true);
             }}
+            onTrackSoftwareDownload={handleTrackSoftwareDownload}
           />
         )}
 
@@ -987,6 +1084,12 @@ function DigiwebPortalApp() {
             workLogs={state.workLogs}
             payouts={state.payouts}
             inquiries={state.inquiries}
+            visitorStats={visitorStats}
+            visitorStatsLoading={visitorStatsLoading}
+            onRefreshVisitorStats={refreshVisitorStats}
+            downloadStats={downloadStats}
+            downloadStatsLoading={downloadStatsLoading}
+            onRefreshDownloadStats={refreshDownloadStats}
             onUpdateBrand={handleUpdateBrand}
             onSaveHeroSlides={handleSaveHeroSlides}
             onSaveServices={handleSaveServices}

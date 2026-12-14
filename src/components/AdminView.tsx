@@ -4,6 +4,7 @@ import {
   AppView,
   BrandSettings,
   DigitalDemo,
+  DownloadStats,
   Executive,
   HeroSlide,
   Lang,
@@ -13,7 +14,9 @@ import {
   PricingPackage,
   ServiceInquiry,
   TASK_TYPE_EN,
+  VisitorStats,
   WorkLogEntry,
+  buildPortalWhatsAppShareUrl,
   formatWhatsAppHref,
   getWorkCommission,
   sanitizeSoftwareUrl,
@@ -38,6 +41,12 @@ interface AdminViewProps {
   workLogs: WorkLogEntry[];
   payouts: PayoutRecord[];
   inquiries: ServiceInquiry[];
+  visitorStats: VisitorStats;
+  visitorStatsLoading: boolean;
+  onRefreshVisitorStats: () => void;
+  downloadStats: DownloadStats;
+  downloadStatsLoading: boolean;
+  onRefreshDownloadStats: () => void;
   onUpdateBrand: (brand: BrandSettings) => void;
   onSaveHeroSlides: (slides: HeroSlide[]) => void;
   onSaveServices: (services: PortalService[]) => void;
@@ -202,6 +211,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
   workLogs,
   payouts,
   inquiries,
+  visitorStats,
+  visitorStatsLoading,
+  onRefreshVisitorStats,
+  downloadStats,
+  downloadStatsLoading,
+  onRefreshDownloadStats,
   onUpdateBrand,
   onSaveHeroSlides,
   onSaveServices,
@@ -1586,6 +1601,364 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     })}
                   </div>
                 )}
+              </div>
+
+              {/* Full-width Website Visitor Analytics Card on Dashboard */}
+              <div className="xl:col-span-12 bg-white border border-[#E2E8F0] rounded-xl shadow-xs overflow-hidden">
+                <div className="p-4 sm:p-5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-lg font-bold text-[#0F294A] font-khand">
+                        {isMr
+                          ? 'वेबसाईट व्हिजिटर्स व ट्रॅफिक विश्लेषण (Website Visitors)'
+                          : 'Website Visitors & Traffic Analytics'}
+                      </h2>
+                      <span className="px-2 py-0.5 rounded-full bg-[#EBF4FF] text-[#1E74C5] text-[11px] font-num font-bold">
+                        {isMr
+                          ? `${toMarathiDigits(visitorStats.totalVisits)} भेटी`
+                          : `${visitorStats.totalVisits} Visits`}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {isMr
+                        ? 'वेबसाईटवर किती जणांनी भेट दिली, आजचे व्हिजिटर्स आणि मोबाईल/डेस्कटॉप वापरकर्त्यांची थेट आकडेवारी.'
+                        : 'Live count of total visits, unique visitors, today visits, and device breakdown.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onRefreshVisitorStats}
+                    disabled={visitorStatsLoading || !isCloudSyncActive}
+                    className="min-h-[36px] px-3 py-1.5 bg-[#F6F8FB] hover:bg-slate-200 border border-[#E2E8F0] rounded-lg text-xs font-semibold text-[#0F294A] disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <i
+                      className={`fa-solid fa-rotate-right text-[#1E74C5] ${
+                        visitorStatsLoading ? 'animate-spin' : ''
+                      }`}
+                    />
+                    <span>{isMr ? 'आकडेवारी रिफ्रेश करा' : 'Refresh Stats'}</span>
+                  </button>
+                </div>
+
+                <div className="p-4 sm:p-5 space-y-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="bg-[#F6F8FB] border border-[#E2E8F0] rounded-xl p-3.5">
+                      <p className="text-[11px] font-semibold text-slate-500">
+                        {isMr ? 'एकूण वेबसाईट भेटी' : 'Total Website Visits'}
+                      </p>
+                      <p className="text-2xl font-bold text-[#0F294A] font-num mt-1">
+                        {isMr
+                          ? toMarathiDigits(visitorStats.totalVisits.toLocaleString('en-IN'))
+                          : visitorStats.totalVisits.toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                    <div className="bg-[#EBF4FF]/70 border border-[#1E74C5]/20 rounded-xl p-3.5">
+                      <p className="text-[11px] font-semibold text-[#1E74C5]">
+                        {isMr ? 'युनिक व्हिजिटर्स (Unique)' : 'Unique Visitors'}
+                      </p>
+                      <p className="text-2xl font-bold text-[#1E74C5] font-num mt-1">
+                        {isMr
+                          ? toMarathiDigits(visitorStats.uniqueVisitors.toLocaleString('en-IN'))
+                          : visitorStats.uniqueVisitors.toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                    <div className="bg-[#DCFCE7]/60 border border-[#22C55E]/25 rounded-xl p-3.5">
+                      <p className="text-[11px] font-semibold text-[#15803d]">
+                        {isMr ? 'आजच्या भेटी (Today)' : "Today's Visits"}
+                      </p>
+                      <p className="text-2xl font-bold text-[#15803d] font-num mt-1">
+                        {isMr
+                          ? toMarathiDigits(visitorStats.todayVisits.toLocaleString('en-IN'))
+                          : visitorStats.todayVisits.toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                    <div className="bg-[#FFF5EE] border border-[#F26A1B]/25 rounded-xl p-3.5">
+                      <p className="text-[11px] font-semibold text-[#c2410c]">
+                        {isMr ? 'मोबाईल / डेस्कटॉप' : 'Mobile / Desktop'}
+                      </p>
+                      <p className="text-lg sm:text-xl font-bold text-[#0F294A] font-num mt-1">
+                        {isMr
+                          ? `${toMarathiDigits(visitorStats.mobileVisits)} / ${toMarathiDigits(visitorStats.desktopVisits)}`
+                          : `${visitorStats.mobileVisits} / ${visitorStats.desktopVisits}`}
+                      </p>
+                    </div>
+                  </div>
+
+                  {visitorStats.recentVisits.length > 0 && (
+                    <div className="border border-[#E2E8F0] rounded-xl overflow-hidden">
+                      <div className="px-3.5 py-2 bg-[#F6F8FB] border-b border-[#E2E8F0] text-xs font-semibold text-slate-600 flex items-center justify-between">
+                        <span>{isMr ? 'ताज्या वेबसाईट भेटी (Recent Visits)' : 'Recent Visits'}</span>
+                        {visitorStats.lastRefreshedAt && (
+                          <span className="text-[11px] font-num text-slate-400">
+                            {new Date(visitorStats.lastRefreshedAt).toLocaleTimeString(
+                              isMr ? 'mr-IN' : 'en-IN'
+                            )}
+                          </span>
+                        )}
+                      </div>
+                      <div className="divide-y divide-[#E2E8F0]">
+                        {visitorStats.recentVisits.slice(0, 6).map((v) => (
+                          <div
+                            key={v.id}
+                            className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="w-6 h-6 rounded-md bg-[#EBF4FF] text-[#1E74C5] flex items-center justify-center text-[11px]">
+                                <i
+                                  className={
+                                    v.deviceType === 'mobile'
+                                      ? 'fa-solid fa-mobile-screen'
+                                      : 'fa-solid fa-desktop'
+                                  }
+                                />
+                              </span>
+                              <span className="font-semibold text-[#0F294A] capitalize">
+                                {v.page}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                  v.isUniqueVisitor
+                                    ? 'bg-[#DCFCE7] text-[#15803d]'
+                                    : 'bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                {v.isUniqueVisitor
+                                  ? isMr
+                                    ? 'नवीन व्हिजिटर'
+                                    : 'New Visitor'
+                                  : isMr
+                                  ? 'पुन्हा भेट'
+                                  : 'Returning'}
+                              </span>
+                            </div>
+                            <span className="font-num text-[11px] text-slate-500">
+                              {new Date(v.createdAt).toLocaleString(isMr ? 'mr-IN' : 'en-IN')}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Software Downloads & Business Growth Cards on Dashboard */}
+              <div className="xl:col-span-6 bg-white border border-[#E2E8F0] rounded-xl shadow-xs overflow-hidden">
+                <div className="p-4 sm:p-5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-lg font-bold text-[#0F294A] font-khand">
+                        {isMr
+                          ? 'सॉफ्टवेअर डाउनलोड रिपोर्ट (Software Downloads)'
+                          : 'Software Downloads Analytics'}
+                      </h2>
+                      <span className="px-2 py-0.5 rounded-full bg-[#EBF4FF] text-[#1E74C5] text-[11px] font-num font-bold">
+                        {isMr
+                          ? `${toMarathiDigits(downloadStats.totalDownloads)} डाउनलोड्स`
+                          : `${downloadStats.totalDownloads} Downloads`}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {isMr
+                        ? 'ग्राहकांनी सेवा व पॅकेजमधून किती वेळा सॉफ्टवेअर डाउनलोड केले याची थेट नोंद.'
+                        : 'Live counter of software downloads across services & packages.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onRefreshDownloadStats}
+                    disabled={downloadStatsLoading || !isCloudSyncActive}
+                    className="min-h-[36px] px-3 py-1.5 bg-[#F6F8FB] hover:bg-slate-200 border border-[#E2E8F0] rounded-lg text-xs font-semibold text-[#0F294A] disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <i
+                      className={`fa-solid fa-rotate-right text-[#1E74C5] ${
+                        downloadStatsLoading ? 'animate-spin' : ''
+                      }`}
+                    />
+                    <span>{isMr ? 'रिफ्रेश' : 'Refresh'}</span>
+                  </button>
+                </div>
+
+                <div className="p-4 sm:p-5 space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="bg-[#EBF4FF]/70 border border-[#1E74C5]/20 rounded-xl p-3.5">
+                      <p className="text-[11px] font-semibold text-[#1E74C5]">
+                        {isMr ? 'एकूण सॉफ्टवेअर डाउनलोड्स' : 'Total Software Downloads'}
+                      </p>
+                      <p className="text-2xl font-bold text-[#0F294A] font-num mt-1">
+                        {isMr
+                          ? toMarathiDigits(downloadStats.totalDownloads.toLocaleString('en-IN'))
+                          : downloadStats.totalDownloads.toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                    <div className="bg-[#DCFCE7]/60 border border-[#22C55E]/25 rounded-xl p-3.5">
+                      <p className="text-[11px] font-semibold text-[#15803d]">
+                        {isMr ? 'आजचे डाउनलोड्स (Today)' : "Today's Downloads"}
+                      </p>
+                      <p className="text-2xl font-bold text-[#15803d] font-num mt-1">
+                        {isMr
+                          ? toMarathiDigits(downloadStats.todayDownloads.toLocaleString('en-IN'))
+                          : downloadStats.todayDownloads.toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                  </div>
+
+                  {downloadStats.topItems.length > 0 ? (
+                    <div className="border border-[#E2E8F0] rounded-xl overflow-hidden">
+                      <div className="px-3.5 py-2 bg-[#F6F8FB] border-b border-[#E2E8F0] text-xs font-semibold text-slate-600">
+                        {isMr ? 'कोणते सॉफ्टवेअर सर्वाधिक डाउनलोड झाले' : 'Most Downloaded Software'}
+                      </div>
+                      <div className="divide-y divide-[#E2E8F0]">
+                        {downloadStats.topItems.slice(0, 5).map((item, idx) => (
+                          <div
+                            key={`${item.itemType}-${idx}`}
+                            className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="min-w-0 flex items-center gap-2">
+                              <span className="w-6 h-6 rounded-md bg-[#EBF4FF] text-[#1E74C5] flex items-center justify-center text-[11px] shrink-0">
+                                <i className="fa-solid fa-cloud-arrow-down" />
+                              </span>
+                              <span className="font-semibold text-[#0F294A] truncate">
+                                {item.itemName}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold shrink-0">
+                                {item.itemType === 'package'
+                                  ? isMr
+                                    ? 'पॅकेज'
+                                    : 'Package'
+                                  : isMr
+                                  ? 'सेवा'
+                                  : 'Service'}
+                              </span>
+                            </div>
+                            <span className="font-num font-bold text-[#1E74C5] shrink-0">
+                              {isMr
+                                ? `${toMarathiDigits(item.count)} वेळा`
+                                : `${item.count}x`}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="bg-[#F6F8FB] border border-[#E2E8F0] rounded-xl p-4 text-center text-xs text-slate-500">
+                      {isMr
+                        ? 'अजून कोणतेही सॉफ्टवेअर डाउनलोड नोंदवले गेले नाही. ग्राहक डाउनलोड बटणावर क्लिक करताच आकडेवारी येथे दिसेल.'
+                        : 'No software downloads recorded yet. Counts update automatically when users click Download Software.'}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Business Growth & Maximum Reach Promotion Card */}
+              <div className="xl:col-span-6 bg-white border border-[#E2E8F0] rounded-xl shadow-xs overflow-hidden">
+                <div className="p-4 sm:p-5 border-b border-[#E2E8F0] bg-gradient-to-r from-[#0F294A] to-[#173d6e] text-white">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-lg font-bold font-khand">
+                        {isMr
+                          ? 'व्यवसाय प्रसिद्धी व ग्राहक वाढ केंद्र (Business Growth)'
+                          : 'Business Promotion & Reach Hub'}
+                      </h2>
+                      <p className="text-xs text-sky-200">
+                        {isMr
+                          ? 'जास्तीत जास्त लोकांपर्यंत पोहोचण्यासाठी तयार मार्केटिंग टूल्स आणि कृती आराखडा'
+                          : 'Ready-to-use promotion tools to grow your brand reach across Maharashtra'}
+                      </p>
+                    </div>
+                    <i className="fa-solid fa-bullhorn text-2xl text-[#F26A1B]" />
+                  </div>
+                </div>
+
+                <div className="p-4 sm:p-5 space-y-4">
+                  <div className="grid sm:grid-cols-2 gap-2.5">
+                    <a
+                      href={buildPortalWhatsAppShareUrl(
+                        isMr ? brand.titleMr : brand.titleEn,
+                        typeof window !== 'undefined' ? window.location.origin : '',
+                        lang
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[42px] px-4 py-2.5 bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <i className="fa-brands fa-whatsapp text-base" />
+                      <span>{isMr ? 'WhatsApp ग्रुप/स्टेटसवर पाठवा' : 'Share on WhatsApp'}</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (typeof window === 'undefined' || !navigator.clipboard) return;
+                        const promoMsg = isMr
+                          ? `🚀 *${brand.titleMr}* — आपल्या व्यवसाय, शाळा आणि ऑफिससाठी कस्टम वेबसाईट, सॉफ्टवेअर डाउनलोड व सेल्स टीम मॅनेजमेंट!\n🌐 आजच भेट द्या: ${window.location.origin}`
+                          : `🚀 *${brand.titleEn}* — Custom websites, software downloads & sales team automation!\n🌐 Visit now: ${window.location.origin}`;
+                        void navigator.clipboard.writeText(promoMsg);
+                        showBanner(
+                          isMr
+                            ? 'जाहिरात पोस्ट व वेबसाईट लिंक कॉपी झाली! आता WhatsApp/Facebook/Instagram वर पेस्ट करा.'
+                            : 'Promotional post & link copied!'
+                        );
+                      }}
+                      className="min-h-[42px] px-4 py-2.5 bg-[#0F294A] hover:bg-[#173a66] text-white text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <i className="fa-solid fa-copy" />
+                      <span>{isMr ? 'जाहिरात पोस्ट कॉपी करा' : 'Copy Promo Post & Link'}</span>
+                    </button>
+                  </div>
+
+                  <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3.5 space-y-2 text-xs text-[#0F294A]">
+                    <p className="font-bold flex items-center gap-1.5 text-[#b45309]">
+                      <i className="fa-solid fa-rocket" />
+                      <span>
+                        {isMr
+                          ? 'व्यवसाय प्रसिद्ध करण्यासाठी ५ प्रभावी मार्ग:'
+                          : '5 Practical Ways to Reach Maximum Customers:'}
+                      </span>
+                    </p>
+                    <ul className="space-y-1.5 text-slate-700 leading-relaxed">
+                      <li className="flex items-start gap-2">
+                        <span className="text-[#F26A1B] font-bold">१.</span>
+                        <span>
+                          {isMr
+                            ? 'प्रत्येक पॅकेज व सेवेवर असलेले "WhatsApp वर शेअर करा" बटण ३६ जिल्ह्यांतील सेल्स ऑफिसर्सना रोज स्टेटस व ग्रुपवर टाकायला सांगा.'
+                            : 'Have Sales Officers share service/package WhatsApp cards daily in local business groups.'}
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-[#F26A1B] font-bold">२.</span>
+                        <span>
+                          {isMr
+                            ? 'मोफत डेमो व Google Drive सॉफ्टवेअर डाउनलोड लिंकमुळे ग्राहक लगेच आकर्षित होतात व चौकशी पाठवतात.'
+                            : 'Use Live Demos & Free Software Downloads as a lead magnet to drive inquiries.'}
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-[#F26A1B] font-bold">३.</span>
+                        <span>
+                          {isMr
+                            ? 'Google Business Profile तयार करून त्यावर ही वेबसाईट लिंक जोडा, त्यामुळे Google Search मध्ये व्यवसाय प्रथम दिसेल.'
+                            : 'Add this website URL to Google Business Profile so local customers find you on Google Search & Maps.'}
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-[#F26A1B] font-bold">४.</span>
+                        <span>
+                          {isMr
+                            ? 'Facebook, Instagram Reels आणि YouTube Shorts मध्ये ३० सेकंदांचा डेमो व्हिडिओ टाकून बायोमध्ये वेबसाईट लिंक द्या.'
+                            : 'Post short 30-sec software demo reels on Instagram/Facebook/YouTube with this portal link.'}
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-[#F26A1B] font-bold">५.</span>
+                        <span>
+                          {isMr
+                            ? 'वेबसाईटवर आलेल्या प्रत्येक ग्राहक चौकशीला त्वरित WhatsApp वर संपर्क करून फॉलो-अप घ्या.'
+                            : 'Follow up instantly on WhatsApp with every inquiry received on the Admin Dashboard.'}
+                        </span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
               </div>
             </div>
           )}

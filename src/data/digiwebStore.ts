@@ -238,6 +238,32 @@ export function buildServiceWhatsAppShareUrl(
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
+export function buildPortalWhatsAppShareUrl(
+  brandTitle: string,
+  websiteUrl: string,
+  lang: Lang
+): string {
+  const isMr = lang === 'mr';
+  const lines = isMr
+    ? [
+        `🚀 *${brandTitle}* — महाराष्ट्रातील व्यवसाय, शाळा आणि टीम्ससाठी स्मार्ट डिजिटल सोल्युशन्स!`,
+        `✅ कस्टम वेबसाईट व डिजिटल पोर्टल्स`,
+        `✅ सेल्स टीम व पगार मॅनेजमेंट सिस्टीम`,
+        `✅ उपयुक्त सॉफ्टवेअर डाउनलोड व लाईव्ह डेमो उपलब्ध`,
+        `\n🌐 आताच वेबसाईटला भेट द्या व मोफत डेमो पहा:`,
+        websiteUrl,
+      ]
+    : [
+        `🚀 *${brandTitle}* — Smart Digital Solutions for Businesses, Schools & Sales Teams!`,
+        `✅ Custom Websites & Digital Portals`,
+        `✅ Sales Team & Payroll Management`,
+        `✅ Software Downloads & Live Demos Available`,
+        `\n🌐 Visit our portal & explore live demos:`,
+        websiteUrl,
+      ];
+  return `https://wa.me/?text=${encodeURIComponent(lines.filter(Boolean).join('\n'))}`;
+}
+
 export interface PayoutRecord {
   id: string;
   executiveId: string;
@@ -262,6 +288,65 @@ export interface ServiceInquiry {
   adminNote?: string;
   createdAt: string;
 }
+
+export interface RecentVisitItem {
+  id: string;
+  visitDate: string;
+  page: string;
+  isUniqueVisitor: boolean;
+  deviceType: 'mobile' | 'desktop';
+  createdAt: string;
+}
+
+export interface VisitorStats {
+  totalVisits: number;
+  uniqueVisitors: number;
+  todayVisits: number;
+  mobileVisits: number;
+  desktopVisits: number;
+  recentVisits: RecentVisitItem[];
+  lastRefreshedAt?: string;
+}
+
+export const EMPTY_VISITOR_STATS: VisitorStats = {
+  totalVisits: 0,
+  uniqueVisitors: 0,
+  todayVisits: 0,
+  mobileVisits: 0,
+  desktopVisits: 0,
+  recentVisits: [],
+};
+
+export interface RecentDownloadItem {
+  id: string;
+  itemId: string;
+  itemType: 'service' | 'package';
+  itemName: string;
+  downloadDate: string;
+  deviceType: 'mobile' | 'desktop';
+  createdAt: string;
+}
+
+export interface DownloadCountByItem {
+  itemName: string;
+  itemType: 'service' | 'package';
+  count: number;
+}
+
+export interface DownloadStats {
+  totalDownloads: number;
+  todayDownloads: number;
+  topItems: DownloadCountByItem[];
+  recentDownloads: RecentDownloadItem[];
+  lastRefreshedAt?: string;
+}
+
+export const EMPTY_DOWNLOAD_STATS: DownloadStats = {
+  totalDownloads: 0,
+  todayDownloads: 0,
+  topItems: [],
+  recentDownloads: [],
+};
 
 export interface PortalState {
   brand: BrandSettings;

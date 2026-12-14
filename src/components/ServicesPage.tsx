@@ -14,6 +14,11 @@ interface ServicesPageProps {
   services: PortalService[];
   onOpenBookModal: (service?: string) => void;
   onSwitchView: (view: AppView) => void;
+  onTrackSoftwareDownload?: (item: {
+    itemId: string;
+    itemType: 'service' | 'package';
+    itemName: string;
+  }) => void;
 }
 
 export const ServicesPage: React.FC<ServicesPageProps> = ({
@@ -23,6 +28,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
   services,
   onOpenBookModal,
   onSwitchView,
+  onTrackSoftwareDownload,
 }) => {
   const isMr = lang === 'mr';
   const [selectedService, setSelectedService] = useState<PortalService | null>(null);
@@ -131,6 +137,13 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                         target="_blank"
                         rel="noopener noreferrer"
                         download
+                        onClick={() =>
+                          onTrackSoftwareDownload?.({
+                            itemId: svc.id,
+                            itemType: 'service',
+                            itemName: svc.titleMr || svc.titleEn,
+                          })
+                        }
                         className="w-full py-2.5 px-4 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-xs sm:text-sm font-semibold rounded-lg inline-flex items-center justify-center gap-2 transition-colors"
                       >
                         <i className="fa-solid fa-cloud-arrow-down" />
@@ -200,6 +213,13 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                   href={getSoftwareDownloadHref(selectedService.softwareDownloadUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() =>
+                    onTrackSoftwareDownload?.({
+                      itemId: selectedService.id,
+                      itemType: 'service',
+                      itemName: selectedService.titleMr || selectedService.titleEn,
+                    })
+                  }
                   className="w-full py-3 px-4 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
                 >
                   <i className="fa-brands fa-google-drive text-base" />

@@ -410,6 +410,35 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "name", "phone", "district", "service", "createdAt"]
+    },
+    "PortalVisit": {
+      "title": "PortalVisit",
+      "description": "Privacy-safe website visit event used for Admin visitor analytics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visitDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "page": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "isUniqueVisitor": { "type": "boolean" },
+        "deviceType": { "type": "string", "enum": ["mobile", "desktop"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "visitDate", "page", "isUniqueVisitor", "deviceType", "createdAt"]
+    },
+    "PortalDownload": {
+      "title": "PortalDownload",
+      "description": "Privacy-safe software download event tracked for Admin analytics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemType": { "type": "string", "enum": ["service", "package"] },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "downloadDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "deviceType": { "type": "string", "enum": ["mobile", "desktop"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "itemId", "itemType", "itemName", "downloadDate", "deviceType", "createdAt"]
     }
   },
   "firestore": {
@@ -504,6 +533,14 @@
     "/portal_inquiries/{inquiryId}": {
       "schema": { "$ref": "#/entities/PortalInquiry" },
       "description": "Customer service booking requests submitted from the portal."
+    },
+    "/portal_visits/{visitId}": {
+      "schema": { "$ref": "#/entities/PortalVisit" },
+      "description": "Privacy-safe website visit events counted on the Admin Dashboard."
+    },
+    "/portal_downloads/{downloadId}": {
+      "schema": { "$ref": "#/entities/PortalDownload" },
+      "description": "Software download events tracked when customers download software from services or packages."
     }
   }
 }
