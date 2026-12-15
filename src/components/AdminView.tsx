@@ -21,6 +21,7 @@ import {
   getWorkCommission,
   sanitizeSoftwareUrl,
 } from '../data/digiwebStore';
+import { sanitizeGaMeasurementId } from '../lib/analytics';
 import { auth } from '../lib/firebase';
 import { AdminGoogleUser } from './SalesLoginPage';
 
@@ -332,6 +333,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [adminResetBusy, setAdminResetBusy] = useState(false);
   const [newAdminPortalPass, setNewAdminPortalPass] = useState('');
   const [confirmAdminPortalPass, setConfirmAdminPortalPass] = useState('');
+  const [gaIdInput, setGaIdInput] = useState(brand.gaMeasurementId || '');
+  useEffect(() => {
+    setGaIdInput(brand.gaMeasurementId || '');
+  }, [brand.gaMeasurementId]);
 
   const sortedSlides = useMemo(
     () => [...heroSlides].sort((a, b) => a.order - b.order),
@@ -545,7 +550,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await resizeImageFile(file, 1000, 'image/jpeg', 0.78);
+      const dataUrl = await resizeImageFile(file, 960, 'image/jpeg', 0.74);
       setSlideForm((prev) => ({ ...prev, imageUrl: dataUrl }));
       showBanner(
         isMr
@@ -945,7 +950,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
           </div>
 
           <div className="my-3 pt-3 border-t border-[#E2E8F0]">
-            <p className="px-3 mb-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wide">
+            <p className="px-3 mb-1.5 text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
               {isMr ? 'वेबसाईट CMS व्यवस्थापन' : 'Website CMS'}
             </p>
             <div className="space-y-1">
@@ -1533,7 +1538,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                 {filteredPendingInquiries.length === 0 ? (
                   <div className="p-8 text-center text-sm text-slate-500">
-                    <i className="fa-solid fa-inbox text-2xl text-slate-300 mb-2 block" />
+                    <i className="fa-solid fa-inbox text-2xl text-slate-500 mb-2 block" />
                     {isMr
                       ? 'सध्या कोणतीही प्रलंबित ग्राहक चौकशी नाही.'
                       : 'No pending customer inquiries right now.'}
@@ -1577,7 +1582,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   WhatsApp
                                 </a>
                               )}
-                              <span className="text-[11px] font-num text-slate-400">
+                              <span className="text-[11px] font-num text-slate-500">
                                 {new Date(inq.createdAt).toLocaleString(isMr ? 'mr-IN' : 'en-IN')}
                               </span>
                             </div>
@@ -1689,7 +1694,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       <div className="px-3.5 py-2 bg-[#F6F8FB] border-b border-[#E2E8F0] text-xs font-semibold text-slate-600 flex items-center justify-between">
                         <span>{isMr ? 'ताज्या वेबसाईट भेटी (Recent Visits)' : 'Recent Visits'}</span>
                         {visitorStats.lastRefreshedAt && (
-                          <span className="text-[11px] font-num text-slate-400">
+                          <span className="text-[11px] font-num text-slate-500">
                             {new Date(visitorStats.lastRefreshedAt).toLocaleTimeString(
                               isMr ? 'mr-IN' : 'en-IN'
                             )}
@@ -2052,7 +2057,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   WhatsApp
                                 </a>
                               )}
-                              <span className="text-[11px] font-num text-slate-400">
+                              <span className="text-[11px] font-num text-slate-500">
                                 {isMr ? 'पाठवली:' : 'Submitted:'}{' '}
                                 {new Date(inq.createdAt).toLocaleString(isMr ? 'mr-IN' : 'en-IN')}
                               </span>
@@ -2077,7 +2082,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 )
               ) : filteredCompletedInquiries.length === 0 ? (
                 <div className="p-12 text-center text-sm text-slate-500">
-                  <i className="fa-solid fa-clock-rotate-left text-3xl text-slate-300 mb-2 block" />
+                  <i className="fa-solid fa-clock-rotate-left text-3xl text-slate-500 mb-2 block" />
                   {isMr ? 'अद्याप चौकशी हिस्टरीमध्ये कोणतीही नोंद नाही.' : 'No completed inquiries in history yet.'}
                 </div>
               ) : (
@@ -2147,7 +2152,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     {brandDraft.logoUrl ? (
                       <img
                         src={brandDraft.logoUrl}
-                        alt="Logo preview"
+                        alt={isMr ? `${brandDraft.titleMr} लोगो पूर्वावलोकन` : `${brandDraft.titleEn} logo preview`}
+                        loading="lazy"
+                        decoding="async"
                         className="w-10 h-10 rounded-xl object-cover border border-[#E2E8F0]"
                       />
                     ) : (
@@ -2399,7 +2406,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       {slideForm.imageUrl && (
                         <img
                           src={slideForm.imageUrl}
-                          alt="Slide preview"
+                          alt={slideForm.titleMr || (isMr ? 'स्लाइड फोटो पूर्वावलोकन' : 'Slide image preview')}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-28 object-cover rounded-lg border border-[#E2E8F0]"
                         />
                       )}
@@ -2462,7 +2471,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         <div className="flex items-center gap-3 flex-1 min-w-0">
                           <img
                             src={slide.imageUrl}
-                            alt={slide.titleMr}
+                            alt={isMr ? `${slide.titleMr} — ${slide.captionMr}` : `${slide.titleEn} — ${slide.captionEn}`}
+                            loading="lazy"
+                            decoding="async"
                             className="w-20 h-14 rounded-lg object-cover border border-[#E2E8F0] bg-slate-100 shrink-0"
                           />
                           <div className="min-w-0">
@@ -4044,27 +4055,97 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </form>
               </div>
 
-              {/* Demo Reset */}
-              <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs p-5 sm:p-6">
-                <h2 className="text-lg font-bold text-[#0F294A] mb-2 font-khand">
-                  {isMr ? 'पोर्टल सेटिंग्ज व डेमो डेटा रीसेट' : 'Portal Settings & Demo Data Reset'}
-                </h2>
-                <p className="text-sm text-slate-600 mb-5">
-                  {isMr
-                    ? 'सर्व नोंदी, लोगो, स्लाइड्स, सेवा, पॅकेजेस आणि HTML डेमो तुमच्या ब्राउझरमध्ये सुरक्षित जतन राहतात. प्रारंभिक स्थिती परत आणण्यासाठी खालील बटण वापरा.'
-                    : 'All portal CMS edits, work logs, and settlements save automatically. Reset anytime to restore defaults.'}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onResetDemoData();
-                    showBanner(isMr ? 'डेमो डेटा पुन्हा प्रारंभिक स्थितीत सेट केला आहे!' : 'Demo data reset!');
-                  }}
-                  className="min-h-[44px] px-4 py-2.5 bg-[#0F294A] hover:bg-[#173a66] text-white text-xs sm:text-sm font-semibold rounded-lg cursor-pointer"
-                >
-                  <i className="fa-solid fa-rotate-left mr-2" />
-                  {isMr ? 'प्रारंभिक डेमो डेटा रीसेट करा' : 'Reset Initial Demo Data'}
-                </button>
+              {/* Right Column: Google Analytics 4 Setup & Demo Reset */}
+              <div className="space-y-6">
+                <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs p-5 sm:p-6">
+                  <div className="flex items-center gap-2.5 mb-1.5">
+                    <div className="w-9 h-9 rounded-lg bg-[#FFF5EE] text-[#F26A1B] flex items-center justify-center shrink-0">
+                      <i className="fa-solid fa-chart-line" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-[#0F294A] font-khand">
+                        {isMr ? 'Google Analytics (GA4) सेटअप' : 'Google Analytics (GA4) Setup'}
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        {isMr
+                          ? 'Cookie Consent संमतीनंतर सर्व पेज व्ह्यू व डाउनलोड इव्हेंट्स Google Analytics वर पाठवले जातील.'
+                          : 'Tracks page views, inquiries, and downloads automatically after user cookie consent.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const trimmed = gaIdInput.trim().toUpperCase();
+                      const clean = sanitizeGaMeasurementId(trimmed);
+                      if (trimmed && !clean) {
+                        showBanner(
+                          isMr
+                            ? 'वैध Google Analytics ID टाका (उदा. G-XXXXXXXXXX).'
+                            : 'Enter a valid GA4 Measurement ID (e.g. G-XXXXXXXXXX).'
+                        );
+                        return;
+                      }
+                      onUpdateBrand({ ...brand, gaMeasurementId: clean });
+                      showBanner(
+                        clean
+                          ? isMr
+                            ? `Google Analytics (${clean}) यशस्वीरित्या जतन केले!`
+                            : `Google Analytics (${clean}) saved!`
+                          : isMr
+                          ? 'Google Analytics ID काढून टाकला आहे.'
+                          : 'Google Analytics ID cleared.'
+                      );
+                    }}
+                    className="mt-4 space-y-3"
+                  >
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0F294A] mb-1">
+                        {isMr ? 'GA4 Measurement ID' : 'GA4 Measurement ID'}
+                      </label>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={gaIdInput}
+                          onChange={(e) => setGaIdInput(e.target.value.toUpperCase())}
+                          placeholder="G-XXXXXXXXXX"
+                          maxLength={32}
+                          className="flex-1 px-3 py-2 text-sm font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
+                        />
+                        <button
+                          type="submit"
+                          className="min-h-[40px] px-4 py-2 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-xs sm:text-sm font-semibold rounded-lg cursor-pointer shrink-0"
+                        >
+                          {isMr ? 'GA4 जतन करा' : 'Save GA4 ID'}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                </div>
+
+                {/* Demo Reset */}
+                <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs p-5 sm:p-6">
+                  <h2 className="text-lg font-bold text-[#0F294A] mb-2 font-khand">
+                    {isMr ? 'पोर्टल सेटिंग्ज व डेमो डेटा रीसेट' : 'Portal Settings & Demo Data Reset'}
+                  </h2>
+                  <p className="text-sm text-slate-600 mb-5">
+                    {isMr
+                      ? 'सर्व नोंदी, लोगो, स्लाइड्स, सेवा, पॅकेजेस आणि HTML डेमो तुमच्या ब्राउझरमध्ये सुरक्षित जतन राहतात. प्रारंभिक स्थिती परत आणण्यासाठी खालील बटण वापरा.'
+                      : 'All portal CMS edits, work logs, and settlements save automatically. Reset anytime to restore defaults.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onResetDemoData();
+                      showBanner(isMr ? 'डेमो डेटा पुन्हा प्रारंभिक स्थितीत सेट केला आहे!' : 'Demo data reset!');
+                    }}
+                    className="min-h-[44px] px-4 py-2.5 bg-[#0F294A] hover:bg-[#173a66] text-white text-xs sm:text-sm font-semibold rounded-lg cursor-pointer"
+                  >
+                    <i className="fa-solid fa-rotate-left mr-2" />
+                    {isMr ? 'प्रारंभिक डेमो डेटा रीसेट करा' : 'Reset Initial Demo Data'}
+                  </button>
+                </div>
               </div>
             </div>
           )}

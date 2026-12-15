@@ -87,7 +87,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
       <section className="max-w-[1440px] mx-auto px-4 sm:px-6 py-10">
         {filteredServices.length === 0 ? (
           <div className="bg-white border border-[#E2E8F0] rounded-xl p-12 text-center">
-            <i className="fa-solid fa-layer-group text-3xl text-slate-400 mb-3" />
+            <i className="fa-solid fa-layer-group text-3xl text-slate-500 mb-3" />
             <h2 className="text-lg font-bold text-[#0F294A] mb-1">
               {isMr ? 'कोणत्याही सेवा आढळल्या नाहीत' : 'No services found'}
             </h2>

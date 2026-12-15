@@ -5,7 +5,9 @@ export type AppView =
   | 'pricing'
   | 'sales-login'
   | 'officer'
-  | 'admin';
+  | 'admin'
+  | 'terms'
+  | 'not-found';
 
 export type Lang = 'mr' | 'en';
 export type TaskStatus = 'Pending' | 'Approved' | 'Rejected';
@@ -25,6 +27,7 @@ export interface BrandSettings {
   logoUrl: string;
   logoIcon: string;
   whatsappNumber: string;
+  gaMeasurementId?: string;
 }
 
 export interface HeroSlide {
@@ -378,6 +381,7 @@ export const INITIAL_BRAND: BrandSettings = {
   logoUrl: '',
   logoIcon: 'fa-solid fa-network-wired',
   whatsappNumber: '919876543210',
+  gaMeasurementId: '',
 };
 
 export const INITIAL_HERO_SLIDES: HeroSlide[] = [

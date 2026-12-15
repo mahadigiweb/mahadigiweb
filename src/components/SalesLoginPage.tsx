@@ -13,6 +13,14 @@ import {
   isOfficerEmailRegisteredInFirestore,
   lookupOfficerByIdentifierInFirestore,
 } from '../lib/portalFirestore';
+import {
+  checkSpamProtection,
+  containsSuspiciousSpamText,
+  normalizeIndianPhone,
+  recordSpamGuardSubmission,
+  validateEmailAddress,
+  validateIndianPhone,
+} from '../lib/validation';
 
 export interface AdminGoogleUser {
   email: string;
@@ -91,8 +99,17 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  const [regHoneypot, setRegHoneypot] = useState('');
   const [registeredOfficer, setRegisteredOfficer] = useState<Executive | null>(null);
   const [copiedId, setCopiedId] = useState(false);
+  const regOpenedAtRef = React.useRef<number>(Date.now());
+
+  useEffect(() => {
+    if (officerMode === 'register') {
+      regOpenedAtRef.current = Date.now();
+      setRegHoneypot('');
+    }
+  }, [officerMode]);
 
   // Officer Password Reset State
   const [resetIdentifier, setResetIdentifier] = useState('');
@@ -202,17 +219,38 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
     clearFeedback();
     setRegisteredOfficer(null);
 
-    if (!regName.trim() || !regTaluka.trim() || !regPhone.trim() || !regEmail.trim()) {
+    const cleanName = regName.trim();
+    const cleanTaluka = regTaluka.trim();
+    const cleanEmail = regEmail.trim().toLowerCase();
+
+    if (!cleanName || !cleanTaluka || !regPhone.trim() || !cleanEmail) {
       setErrorText(
         isMr ? 'कृपया सर्व आवश्यक माहिती भरा.' : 'Please complete all required fields.'
       );
       return;
     }
 
-    const digitsOnly = regPhone.replace(/\D/g, '');
-    if (digitsOnly.length < 10) {
+    if (cleanName.length < 2 || containsSuspiciousSpamText(cleanName) || containsSuspiciousSpamText(cleanTaluka)) {
       setErrorText(
-        isMr ? 'कृपया वैध १० अंकी मोबाईल नंबर टाका.' : 'Enter a valid 10-digit mobile number.'
+        isMr
+          ? 'नाव व तालुक्यामध्ये वैध अक्षरे टाका (लिंक्स स्वीकारल्या जाणार नाहीत).'
+          : 'Enter valid name and taluka characters without links.'
+      );
+      return;
+    }
+
+    if (!validateIndianPhone(regPhone)) {
+      setErrorText(
+        isMr
+          ? 'कृपया वैध १० अंकी भारतीय मोबाईल नंबर टाका (उदा. 98XXXXXXXX).'
+          : 'Enter a valid 10-digit Indian mobile number starting with 6–9.'
+      );
+      return;
+    }
+
+    if (!validateEmailAddress(cleanEmail)) {
+      setErrorText(
+        isMr ? 'कृपया वैध ईमेल आयडी टाका.' : 'Enter a valid email address.'
       );
       return;
     }
@@ -233,9 +271,40 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
       return;
     }
 
+    const spamCheck = checkSpamProtection({
+      key: 'officer_reg',
+      honeypotValue: regHoneypot,
+      formOpenedAt: regOpenedAtRef.current,
+      minDwellMs: 1500,
+      cooldownMs: 30_000,
+      maxPerHour: 4,
+    });
+
+    if (!spamCheck.ok) {
+      if (spamCheck.reason === 'bot') {
+        setErrorText(
+          isMr ? 'नोंदणी विनंती नाकारली गेली.' : 'Registration request blocked.'
+        );
+        return;
+      }
+      if (spamCheck.reason === 'too_fast') {
+        setErrorText(
+          isMr
+            ? 'कृपया माहिती तपासून पुन्हा सबमिट करा.'
+            : 'Please review your registration details and try again.'
+        );
+        return;
+      }
+      setErrorText(
+        isMr
+          ? `कृपया थोड्या वेळाने पुन्हा प्रयत्न करा (${spamCheck.retryAfterSec || 30}s).`
+          : 'Please wait a moment before submitting another registration.'
+      );
+      return;
+    }
+
     setBusy(true);
     try {
-      const cleanEmail = regEmail.trim().toLowerCase();
       const emailExistsLocally = executives.some(
         (ex) => ex.email.toLowerCase() === cleanEmail
       );
@@ -250,13 +319,14 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
       }
 
       const created = await onRegisterOfficer({
-        nameMr: regName.trim(),
+        nameMr: cleanName,
         districtMr: regDistrict,
-        talukaMr: regTaluka.trim(),
-        phone: regPhone.trim(),
-        email: regEmail.trim().toLowerCase(),
+        talukaMr: cleanTaluka,
+        phone: normalizeIndianPhone(regPhone),
+        email: cleanEmail,
         password: regPassword,
       });
+      recordSpamGuardSubmission('officer_reg');
       setRegisteredOfficer(created);
       setLoginIdentifier(created.loginId);
       setRegName('');
@@ -728,7 +798,7 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
                           type="button"
                           onClick={() => setShowLoginPass((v) => !v)}
                           aria-label="Toggle password visibility"
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0F294A] cursor-pointer"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0F294A] cursor-pointer"
                         >
                           <i className={`fa-solid ${showLoginPass ? 'fa-eye-slash' : 'fa-eye'} text-xs`} />
                         </button>
@@ -836,7 +906,18 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
                         </div>
                       </div>
                     ) : (
-                      <form onSubmit={handleOfficerRegister} className="space-y-3">
+                      <form onSubmit={handleOfficerRegister} noValidate className="space-y-3">
+                        <div className="sr-only" aria-hidden="true">
+                          <label htmlFor="officer_reg_website">Website</label>
+                          <input
+                            id="officer_reg_website"
+                            type="text"
+                            tabIndex={-1}
+                            autoComplete="off"
+                            value={regHoneypot}
+                            onChange={(e) => setRegHoneypot(e.target.value)}
+                          />
+                        </div>
                         <div>
                           <label className="block text-xs font-semibold text-[#0F294A] mb-1">
                             {isMr ? 'पूर्ण नाव *' : 'Full Name *'}
@@ -1135,7 +1216,7 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
 
                   <div className="relative flex items-center py-1">
                     <div className="flex-grow border-t border-[#E2E8F0]" />
-                    <span className="shrink mx-3 text-[11px] font-semibold text-slate-400">
+                    <span className="shrink mx-3 text-[11px] font-semibold text-slate-500">
                       {isMr ? 'किंवा ईमेल व पासवर्डने लॉगिन' : 'OR EMAIL & PASSWORD'}
                     </span>
                     <div className="flex-grow border-t border-[#E2E8F0]" />
@@ -1172,7 +1253,7 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
                           type="button"
                           onClick={() => setShowAdminPass((v) => !v)}
                           aria-label="Toggle admin password visibility"
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0F294A] cursor-pointer"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0F294A] cursor-pointer"
                         >
                           <i className={`fa-solid ${showAdminPass ? 'fa-eye-slash' : 'fa-eye'} text-xs`} />
                         </button>
@@ -1282,9 +1363,9 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
               <h2 className="text-xl font-bold font-khand mb-2">
                 {isMr ? 'नोंदणी व प्रवेश नियम' : 'Access & Registration Guide'}
               </h2>
-              <ul className="space-y-2.5 text-xs text-slate-300 leading-relaxed mb-6">
+              <ul className="space-y-2.5 text-xs text-slate-200 leading-relaxed mb-6">
                 <li className="flex items-start gap-2">
-                  <i className="fa-solid fa-circle-check text-[#22C55E] mt-0.5 shrink-0" />
+                  <i className="fa-solid fa-circle-check text-[#4ade80] mt-0.5 shrink-0" />
                   <span>
                     {isMr
                       ? 'प्रत्येक नवीन सेल्स ऑफिसर नोंदणीवेळी ऑटोमॅटिक युनिक Login ID (उदा. MDW-KOP-104) तयार होतो.'
@@ -1300,7 +1381,7 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <i className="fa-brands fa-google text-[#1E74C5] mt-0.5 shrink-0" />
+                  <i className="fa-brands fa-google text-[#38bdf8] mt-0.5 shrink-0" />
                   <span>
                     {isMr
                       ? 'Admin लॉगिन केवळ अधिकृत Google ID द्वारे सुरक्षित केलेले आहे.'
@@ -1310,7 +1391,7 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
               </ul>
 
               <div className="pt-4 border-t border-white/15">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-300 mb-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-200 mb-2.5">
                   {isMr
                     ? 'डेमो ऑफिसर खाती (पासवर्ड: maha@2026)'
                     : 'Demo Officer Accounts (Password: maha@2026)'}
@@ -1333,7 +1414,7 @@ export const SalesLoginPage: React.FC<SalesLoginPageProps> = ({
                         <p className="text-xs sm:text-sm font-semibold text-white">
                           {isMr ? ex.nameMr : ex.nameEn}
                         </p>
-                        <p className="text-[11px] text-slate-300">
+                        <p className="text-[11px] text-slate-200">
                           {isMr ? ex.districtMr : ex.districtEn} ·{' '}
                           <span className="font-en font-semibold text-amber-300">
                             {ex.loginId}

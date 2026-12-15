@@ -797,7 +797,7 @@ export const SalesOfficerView: React.FC<SalesOfficerViewProps> = ({
                         <div>
                           <p className="text-xs font-num font-semibold text-[#1E74C5]">{pay.reference}</p>
                           <p className="text-xs text-slate-600 mt-0.5">{pay.note}</p>
-                          <p className="text-[11px] font-num text-slate-400">{pay.settledDate}</p>
+                          <p className="text-[11px] font-num text-slate-500">{pay.settledDate}</p>
                         </div>
                         <span className="font-num font-bold text-sm text-[#22C55E]">
                           ₹{pay.amount.toLocaleString('en-IN')}

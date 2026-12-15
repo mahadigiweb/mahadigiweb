@@ -138,7 +138,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <span>
                       {isMr ? 'डिजिटल प्रेझेंटेशन' : 'Digital Presentation'}
                     </span>
-                    <span className="text-slate-400 font-num">
+                    <span className="text-slate-500 font-num">
                       · {activeIndex + 1}/{sortedSlides.length}
                     </span>
                   </div>
@@ -146,7 +146,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <button
                       type="button"
                       onClick={() => setAutoPlay((p) => !p)}
-                      className="px-2.5 py-1 rounded-md bg-[#F6F8FB] hover:bg-slate-200 text-[11px] font-semibold text-[#0F294A] border border-[#E2E8F0] cursor-pointer"
+                      className="min-h-[34px] px-2.5 py-1 rounded-md bg-[#F6F8FB] hover:bg-slate-200 text-[11px] font-semibold text-[#0F294A] border border-[#E2E8F0] cursor-pointer"
                     >
                       <i className={`fa-solid ${autoPlay ? 'fa-pause' : 'fa-play'} mr-1`} />
                       <span>{autoPlay ? (isMr ? 'थांबवा' : 'Pause') : isMr ? 'सुरू' : 'Play'}</span>
@@ -154,16 +154,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <button
                       type="button"
                       onClick={handlePrev}
-                      aria-label="Previous slide"
-                      className="w-7 h-7 rounded-md bg-[#F6F8FB] hover:bg-slate-200 border border-[#E2E8F0] flex items-center justify-center text-xs text-[#0F294A] cursor-pointer"
+                      aria-label={isMr ? 'मागील स्लाइड' : 'Previous slide'}
+                      className="w-8 h-8 rounded-md bg-[#F6F8FB] hover:bg-slate-200 border border-[#E2E8F0] flex items-center justify-center text-xs text-[#0F294A] cursor-pointer"
                     >
                       <i className="fa-solid fa-chevron-left" />
                     </button>
                     <button
                       type="button"
                       onClick={handleNext}
-                      aria-label="Next slide"
-                      className="w-7 h-7 rounded-md bg-[#F6F8FB] hover:bg-slate-200 border border-[#E2E8F0] flex items-center justify-center text-xs text-[#0F294A] cursor-pointer"
+                      aria-label={isMr ? 'पुढील स्लाइड' : 'Next slide'}
+                      className="w-8 h-8 rounded-md bg-[#F6F8FB] hover:bg-slate-200 border border-[#E2E8F0] flex items-center justify-center text-xs text-[#0F294A] cursor-pointer"
                     >
                       <i className="fa-solid fa-chevron-right" />
                     </button>
@@ -175,7 +175,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                     {!failedSlides[currentSlide.id] && currentSlide.imageUrl ? (
                       <img
                         src={currentSlide.imageUrl}
-                        alt={isMr ? currentSlide.titleMr : currentSlide.titleEn}
+                        alt={
+                          isMr
+                            ? `${currentSlide.titleMr} — ${currentSlide.captionMr}`
+                            : `${currentSlide.titleEn} — ${currentSlide.captionEn}`
+                        }
+                        decoding="async"
+                        fetchPriority="high"
                         referrerPolicy="no-referrer"
                         onError={() =>
                           setFailedSlides((prev) => ({
@@ -301,7 +307,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 >
                   {isMr ? 'डिजिटल सेवा डेमो पहा →' : 'Explore Digital Demos →'}
                 </button>
-                <span className="text-slate-300">|</span>
+                <span className="text-slate-400" aria-hidden="true">|</span>
                 <button
                   type="button"
                   onClick={() => onSwitchView('sales-login')}

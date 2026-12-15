@@ -213,6 +213,7 @@
         "logoUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
         "logoIcon": { "type": "string", "minLength": 1, "maxLength": 80 },
         "whatsappNumber": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "gaMeasurementId": { "type": "string", "minLength": 0, "maxLength": 32, "pattern": "^(|G-[A-Z0-9]{6,20})$" },
         "baseExecutiveCount": { "type": "number" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

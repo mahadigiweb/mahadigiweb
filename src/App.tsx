@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import { AdminView } from './components/AdminView';
+import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { DemosPage } from './components/DemosPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomePage } from './components/HomePage';
+import { NotFoundPage } from './components/NotFoundPage';
 import { BookServiceModal } from './components/PortalModals';
 import { PricingPage } from './components/PricingPage';
 import { AdminGoogleUser, SalesLoginPage } from './components/SalesLoginPage';
 import { SalesOfficerView } from './components/SalesOfficerView';
 import { ServicesPage } from './components/ServicesPage';
+import { TermsPage } from './components/TermsPage';
 import { TopBar } from './components/TopBar';
 import {
   AppView,
@@ -37,6 +40,15 @@ import {
   formatWhatsAppHref,
   getWorkCommission,
 } from './data/digiwebStore';
+import {
+  CookieConsentChoice,
+  getEffectiveGaId,
+  getStoredCookieConsent,
+  initGoogleAnalytics,
+  trackGaEvent,
+  trackGaPageView,
+  updateAnalyticsConsent,
+} from './lib/analytics';
 import { ADMIN_EMAIL, auth, googleProvider } from './lib/firebase';
 import {
   approveWorkInFirestore,
@@ -76,20 +88,108 @@ function mergeExecutivesById(current: Executive[], incoming: Executive[]): Execu
 
 function getInitialPublicView(): AppView {
   try {
+    const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
     const viewParam = new URLSearchParams(window.location.search).get('view');
-    if (
-      viewParam === 'home' ||
-      viewParam === 'services' ||
-      viewParam === 'demos' ||
-      viewParam === 'pricing' ||
-      viewParam === 'sales-login'
-    ) {
-      return viewParam;
+
+    if (viewParam !== null) {
+      if (
+        viewParam === 'home' ||
+        viewParam === 'services' ||
+        viewParam === 'demos' ||
+        viewParam === 'pricing' ||
+        viewParam === 'sales-login' ||
+        viewParam === 'terms'
+      ) {
+        return viewParam;
+      }
+      return 'not-found';
     }
+
+    if (pathname === '/' || pathname === '/index.html') return 'home';
+    if (pathname === '/services') return 'services';
+    if (pathname === '/demos') return 'demos';
+    if (pathname === '/pricing') return 'pricing';
+    if (pathname === '/sales-login') return 'sales-login';
+    if (pathname === '/terms' || pathname === '/privacy') return 'terms';
+    return 'not-found';
   } catch {
-    // Ignore URL parsing errors
+    return 'home';
   }
-  return 'home';
+}
+
+function getSeoMetadataForView(
+  view: AppView,
+  lang: Lang,
+  brandTitle: string
+): { title: string; description: string } {
+  const isMr = lang === 'mr';
+  switch (view) {
+    case 'services':
+      return {
+        title: isMr ? `आपल्या सेवा – ${brandTitle}` : `Digital Services – ${brandTitle}`,
+        description: isMr
+          ? 'व्यवसाय, शाळा आणि संस्थांसाठी कस्टम वेबसाईट, बिलिंग व ऑटोमेशन सॉफ्टवेअर सेवा पहा आणि डाउनलोड करा.'
+          : 'Explore custom web portals, billing tools, and software downloads for Maharashtra businesses.',
+      };
+    case 'demos':
+      return {
+        title: isMr ? `लाईव्ह डेमो – ${brandTitle}` : `Live Interactive Demos – ${brandTitle}`,
+        description: isMr
+          ? 'आमच्या डिजिटल सेवा आणि वेब टूल्सचे थेट HTML डेमो वापरून पहा.'
+          : 'Test live interactive HTML demos of our digital tools and business web portals.',
+      };
+    case 'pricing':
+      return {
+        title: isMr ? `व्यवसाय पॅकेजेस (Pricing) – ${brandTitle}` : `Business Packages & Pricing – ${brandTitle}`,
+        description: isMr
+          ? 'सर्वोत्तम व्यवसाय पॅकेजेस निवडा, WhatsApp वर शेअर करा किंवा सॉफ्टवेअर डाउनलोड करा.'
+          : 'Compare transparent business digital packages, share on WhatsApp, or download software.',
+      };
+    case 'sales-login':
+      return {
+        title: isMr ? `सेल्स टीम व Admin लॉगिन – ${brandTitle}` : `Sales Team & Admin Login – ${brandTitle}`,
+        description: isMr
+          ? 'तालुका सेल्स ऑफिसर नोंदणी, लॉगिन आणि प्रशासकीय प्रवेशद्वार.'
+          : 'Taluka Sales Officer registration, login, and authorized Admin access portal.',
+      };
+    case 'terms':
+      return {
+        title: isMr ? `अटी व शर्ती आणि गोपनीयता – ${brandTitle}` : `Terms & Privacy Policy – ${brandTitle}`,
+        description: isMr
+          ? `${brandTitle} पोर्टल सेवांच्या अटी व शर्ती, सॉफ्टवेअर धोरण आणि कुकी गोपनीयता माहिती.`
+          : `Terms of service, software usage policy, and cookie privacy policy for ${brandTitle}.`,
+      };
+    case 'not-found':
+      return {
+        title: isMr ? `पृष्ठ सापडले नाही (404) – ${brandTitle}` : `Page Not Found (404) – ${brandTitle}`,
+        description: isMr
+          ? 'तुम्ही शोधत असलेले पृष्ठ उपलब्ध नाही. मुख्य पोर्टलवर परत जा.'
+          : 'The requested page could not be found. Return to the main portal.',
+      };
+    case 'officer':
+      return {
+        title: isMr ? `सेल्स ऑफिसर डॅशबोर्ड – ${brandTitle}` : `Sales Officer Dashboard – ${brandTitle}`,
+        description: isMr
+          ? 'विक्री नोंदी, १०% कमिशन वॉलेट आणि पे-आउट हिस्टरी.'
+          : 'Sales entries, 10% commission wallet, and payout history.',
+      };
+    case 'admin':
+      return {
+        title: isMr ? `Admin डॅशबोर्ड – ${brandTitle}` : `Admin Dashboard – ${brandTitle}`,
+        description: isMr
+          ? 'सेल्स टीम, चौकशी, सॉफ्टवेअर डाउनलोड आणि पोर्टल CMS नियंत्रण केंद्र.'
+          : 'Central management for sales officers, inquiries, downloads, and portal CMS.',
+      };
+    default:
+      return {
+        title: isMr
+          ? `${brandTitle} – डिजिटल सेवा, सॉफ्टवेअर व सेल्स टीम`
+          : `${brandTitle} – Digital Services, Software & Sales Team`,
+        description: isMr
+          ? 'महाराष्ट्रातील व्यवसाय, शाळा आणि टीम्ससाठी कस्टम वेबसाईट, सॉफ्टवेअर डाउनलोड्स आणि सेल्स टीम मॅनेजमेंट सिस्टीम — आजच डेमो पहा.'
+          : 'Custom websites, software downloads, and Maharashtra sales team management portal — explore live demos today.',
+      };
+  }
 }
 
 function DigiwebPortalApp() {
@@ -115,11 +215,21 @@ function DigiwebPortalApp() {
   const [bookModalOpen, setBookModalOpen] = useState(false);
   const [bookDefaultService, setBookDefaultService] = useState<string | undefined>(undefined);
 
+  // Cookie Consent & Google Analytics 4 State
+  const [cookieConsent, setCookieConsent] = useState<CookieConsentChoice | null>(() =>
+    getStoredCookieConsent()
+  );
+  const [cookieBannerVisible, setCookieBannerVisible] = useState<boolean>(
+    () => getStoredCookieConsent() === null
+  );
+
   // Website Visitor & Software Download Analytics State
   const [visitorStats, setVisitorStats] = useState<VisitorStats>(EMPTY_VISITOR_STATS);
   const [visitorStatsLoading, setVisitorStatsLoading] = useState(false);
   const [downloadStats, setDownloadStats] = useState<DownloadStats>(EMPTY_DOWNLOAD_STATS);
   const [downloadStatsLoading, setDownloadStatsLoading] = useState(false);
+
+  const effectiveGaId = getEffectiveGaId(state.brand.gaMeasurementId);
 
   const refreshVisitorStats = async () => {
     setVisitorStatsLoading(true);
@@ -150,6 +260,10 @@ function DigiwebPortalApp() {
     itemType: 'service' | 'package';
     itemName: string;
   }) => {
+    trackGaEvent('software_download', {
+      item_type: item.itemType,
+      item_name: item.itemName,
+    });
     void recordSoftwareDownloadInFirestore(item).then((recorded) => {
       if (!recorded) return;
       setDownloadStats((prev) => {
@@ -184,6 +298,46 @@ function DigiwebPortalApp() {
   useEffect(() => {
     savePortalState(state);
   }, [state]);
+
+  // Initialize Google Analytics 4 with user consent state
+  useEffect(() => {
+    if (effectiveGaId) {
+      initGoogleAnalytics(effectiveGaId, cookieConsent);
+    }
+  }, [effectiveGaId, cookieConsent]);
+
+  // Dynamic Meta Titles, Descriptions, Canonical Link & GA Page View per View
+  useEffect(() => {
+    const brandTitle = lang === 'mr' ? state.brand.titleMr : state.brand.titleEn;
+    const seo = getSeoMetadataForView(activeView, lang, brandTitle);
+    document.documentElement.lang = lang;
+    document.title = seo.title;
+
+    const updateMeta = (selector: string, content: string) => {
+      const el = document.querySelector<HTMLMetaElement>(selector);
+      if (el) el.content = content;
+    };
+
+    updateMeta('meta[name="description"]', seo.description);
+    updateMeta('meta[property="og:title"]', seo.title);
+    updateMeta('meta[property="og:description"]', seo.description);
+    updateMeta('meta[name="twitter:title"]', seo.title);
+    updateMeta('meta[name="twitter:description"]', seo.description);
+
+    const canonicalHref = `${window.location.origin}${window.location.pathname}`;
+    let canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonicalEl) {
+      canonicalEl = document.createElement('link');
+      canonicalEl.rel = 'canonical';
+      document.head.appendChild(canonicalEl);
+    }
+    canonicalEl.href = canonicalHref;
+
+    trackGaPageView(
+      activeView === 'home' ? '/' : `/?view=${activeView}`,
+      seo.title
+    );
+  }, [activeView, lang, state.brand.titleMr, state.brand.titleEn, cookieConsent, effectiveGaId]);
 
   // Record one privacy-safe website visit per browser session
   useEffect(() => {
@@ -377,6 +531,21 @@ function DigiwebPortalApp() {
 
     setAuthNotice('');
     setActiveView(view);
+    if (
+      view === 'home' ||
+      view === 'services' ||
+      view === 'demos' ||
+      view === 'pricing' ||
+      view === 'sales-login' ||
+      view === 'terms'
+    ) {
+      try {
+        const nextUrl = view === 'home' ? '/' : `/?view=${view}`;
+        window.history.replaceState({}, '', nextUrl);
+      } catch {
+        // Ignore history restrictions
+      }
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -874,6 +1043,10 @@ function DigiwebPortalApp() {
     district: string;
     service: string;
   }) => {
+    trackGaEvent('generate_lead', {
+      district: data.district,
+      service: data.service,
+    });
     const inquiry: ServiceInquiry = {
       id: `INQ-${Date.now()}`,
       ...data,
@@ -1111,11 +1284,23 @@ function DigiwebPortalApp() {
             onSwitchView={switchView}
           />
         )}
+        {activeView === 'terms' && (
+          <TermsPage
+            lang={lang}
+            brandTitle={lang === 'mr' ? state.brand.titleMr : state.brand.titleEn}
+            onSwitchView={switchView}
+            onOpenCookieSettings={() => setCookieBannerVisible(true)}
+          />
+        )}
+
+        {activeView === 'not-found' && (
+          <NotFoundPage lang={lang} onSwitchView={switchView} />
+        )}
       </div>
 
       {/* Unified Footer */}
       <footer className="bg-white border-t border-[#E2E8F0] py-5">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-slate-600">
           <p>
             © <span className="font-num">2026</span>{' '}
             <strong className="text-[#0F294A] font-khand text-sm">
@@ -1128,43 +1313,57 @@ function DigiwebPortalApp() {
             <button
               type="button"
               onClick={() => switchView('home')}
-              className="hover:text-[#0F294A] cursor-pointer"
+              className="hover:text-[#0F294A] cursor-pointer py-1"
             >
               {lang === 'mr' ? 'मुखपृष्ठ' : 'Home'}
             </button>
             <button
               type="button"
               onClick={() => switchView('services')}
-              className="hover:text-[#0F294A] cursor-pointer"
+              className="hover:text-[#0F294A] cursor-pointer py-1"
             >
               {lang === 'mr' ? 'आपल्या सेवा' : 'Services'}
             </button>
             <button
               type="button"
               onClick={() => switchView('demos')}
-              className="hover:text-[#0F294A] cursor-pointer"
+              className="hover:text-[#0F294A] cursor-pointer py-1"
             >
               {lang === 'mr' ? 'डेमो' : 'Demos'}
             </button>
             <button
               type="button"
               onClick={() => switchView('pricing')}
-              className="hover:text-[#0F294A] cursor-pointer"
+              className="hover:text-[#0F294A] cursor-pointer py-1"
             >
               {lang === 'mr' ? 'पॅकेजेस' : 'Pricing'}
             </button>
             <button
               type="button"
               onClick={() => switchView('sales-login')}
-              className="hover:text-[#0F294A] cursor-pointer"
+              className="hover:text-[#0F294A] cursor-pointer py-1"
             >
               {lang === 'mr' ? 'सेल्स लॉगिन' : 'Sales Login'}
+            </button>
+            <button
+              type="button"
+              onClick={() => switchView('terms')}
+              className="hover:text-[#0F294A] cursor-pointer py-1"
+            >
+              {lang === 'mr' ? 'अटी व शर्ती' : 'Terms & Privacy'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCookieBannerVisible(true)}
+              className="hover:text-[#0F294A] cursor-pointer py-1"
+            >
+              {lang === 'mr' ? 'कुकी पसंती' : 'Cookies'}
             </button>
             {!isPureOfficerSession && (
               <button
                 type="button"
                 onClick={() => switchView('admin')}
-                className="hover:text-[#0F294A] font-semibold cursor-pointer"
+                className="hover:text-[#0F294A] font-semibold cursor-pointer py-1"
               >
                 Admin
               </button>
@@ -1179,7 +1378,9 @@ function DigiwebPortalApp() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={lang === 'mr' ? 'WhatsApp वर संपर्क साधा' : 'Contact on WhatsApp'}
-          className="fixed right-4 bottom-20 lg:bottom-6 lg:right-6 z-40 inline-flex items-center gap-2.5 bg-[#25D366] hover:bg-[#1ebe5d] text-white font-semibold px-3.5 py-3 lg:px-4 lg:py-3 rounded-full shadow-lg border border-white/30 transition-transform hover:scale-105"
+          className={`fixed right-4 ${
+            cookieBannerVisible ? 'bottom-56 sm:bottom-20' : 'bottom-20'
+          } lg:bottom-6 lg:right-6 z-40 inline-flex items-center gap-2.5 bg-[#25D366] hover:bg-[#1ebe5d] text-white font-semibold px-3.5 py-3 lg:px-4 lg:py-3 rounded-full shadow-lg border border-white/30 transition-all hover:scale-105`}
         >
           <i className="fa-brands fa-whatsapp text-2xl leading-none" />
           <span className="hidden sm:inline text-xs sm:text-sm font-semibold whitespace-nowrap">
@@ -1187,6 +1388,26 @@ function DigiwebPortalApp() {
           </span>
         </a>
       )}
+
+      <CookieConsentBanner
+        lang={lang}
+        visible={cookieBannerVisible}
+        currentConsent={cookieConsent}
+        onAcceptAll={() => {
+          setCookieConsent('all');
+          setCookieBannerVisible(false);
+          updateAnalyticsConsent('all', effectiveGaId);
+        }}
+        onEssentialOnly={() => {
+          setCookieConsent('essential');
+          setCookieBannerVisible(false);
+          updateAnalyticsConsent('essential', effectiveGaId);
+        }}
+        onOpenTerms={(v) => {
+          setCookieBannerVisible(false);
+          switchView(v);
+        }}
+      />
 
       <BookServiceModal
         isOpen={bookModalOpen}

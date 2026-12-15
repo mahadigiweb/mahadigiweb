@@ -47,6 +47,7 @@ import {
   hashOfficerPassword,
   sanitizeSoftwareUrl,
 } from '../data/digiwebStore';
+import { sanitizeGaMeasurementId } from './analytics';
 import { ADMIN_EMAIL, db, handleFirestoreError, OperationType } from './firebase';
 
 export function toSafeEmailKey(email: string): string {
@@ -137,6 +138,7 @@ export async function ensureSeededInFirestore(currentState: PortalState): Promis
       logoUrl: clampStr(currentState.brand.logoUrl, 200000),
       logoIcon: clampStr(currentState.brand.logoIcon, 80, INITIAL_BRAND.logoIcon),
       whatsappNumber: clampStr(currentState.brand.whatsappNumber, 24, INITIAL_BRAND.whatsappNumber),
+      gaMeasurementId: sanitizeGaMeasurementId(currentState.brand.gaMeasurementId),
       baseExecutiveCount: currentState.baseExecutiveCount ?? 345,
       updatedAt: serverTimestamp(),
     });
@@ -300,6 +302,8 @@ export function subscribePublicPortalData(
             logoIcon: d.logoIcon || INITIAL_BRAND.logoIcon,
             whatsappNumber:
               typeof d.whatsappNumber === 'string' ? d.whatsappNumber : INITIAL_BRAND.whatsappNumber,
+            gaMeasurementId:
+              typeof d.gaMeasurementId === 'string' ? d.gaMeasurementId : '',
           },
           typeof d.baseExecutiveCount === 'number' ? d.baseExecutiveCount : 345
         );
@@ -1066,6 +1070,7 @@ export async function saveBrandConfigToFirestore(
       logoUrl: clampStr(brand.logoUrl, 200000),
       logoIcon: clampStr(brand.logoIcon, 80, INITIAL_BRAND.logoIcon),
       whatsappNumber: clampStr(brand.whatsappNumber, 24, ''),
+      gaMeasurementId: sanitizeGaMeasurementId(brand.gaMeasurementId),
       baseExecutiveCount,
       updatedAt: serverTimestamp(),
     });

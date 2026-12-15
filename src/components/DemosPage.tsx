@@ -69,7 +69,7 @@ export const DemosPage: React.FC<DemosPageProps> = ({
       <section className="max-w-[1440px] mx-auto px-3 sm:px-6 py-6 sm:py-8">
         {activeDemos.length === 0 ? (
           <div className="bg-white border border-[#E2E8F0] rounded-xl p-10 text-center">
-            <i className="fa-solid fa-code text-3xl text-slate-400 mb-3" />
+            <i className="fa-solid fa-code text-3xl text-slate-500 mb-3" />
             <h2 className="text-lg font-bold text-[#0F294A] mb-1">
               {isMr ? 'सध्या कोणतेही डेमो उपलब्ध नाहीत' : 'No live demos available'}
             </h2>
@@ -106,7 +106,7 @@ export const DemosPage: React.FC<DemosPageProps> = ({
                       </span>
                       <span
                         className={`text-[11px] font-semibold ${
-                          isSelected ? 'text-[#22C55E]' : 'text-slate-400'
+                          isSelected ? 'text-[#4ade80]' : 'text-slate-600'
                         }`}
                       >
                         <i className="fa-solid fa-play-circle mr-1" />
@@ -118,7 +118,7 @@ export const DemosPage: React.FC<DemosPageProps> = ({
                     </h2>
                     <p
                       className={`text-xs leading-relaxed line-clamp-2 ${
-                        isSelected ? 'text-slate-300' : 'text-slate-600'
+                        isSelected ? 'text-slate-200' : 'text-slate-600'
                       }`}
                     >
                       {isMr ? demo.descMr : demo.descEn}
@@ -149,7 +149,7 @@ export const DemosPage: React.FC<DemosPageProps> = ({
                         className={`px-2.5 py-1 rounded-md cursor-pointer ${
                           previewMode === 'desktop'
                             ? 'bg-[#1E74C5] text-white font-semibold'
-                            : 'text-slate-300'
+                            : 'text-slate-200'
                         }`}
                       >
                         <i className="fa-solid fa-desktop mr-1" />
@@ -161,7 +161,7 @@ export const DemosPage: React.FC<DemosPageProps> = ({
                         className={`px-2.5 py-1 rounded-md cursor-pointer ${
                           previewMode === 'mobile'
                             ? 'bg-[#1E74C5] text-white font-semibold'
-                            : 'text-slate-300'
+                            : 'text-slate-200'
                         }`}
                       >
                         <i className="fa-solid fa-mobile-screen mr-1" />

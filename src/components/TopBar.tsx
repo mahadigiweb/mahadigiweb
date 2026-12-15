@@ -114,20 +114,20 @@ export const TopBar: React.FC<TopBarProps> = ({
           {/* Center Zone: Clean Nav Links (Public Pages) OR Search Input (Dashboards) */}
           {isDashboard ? (
             <div className="hidden md:flex items-center relative flex-1 max-w-md mx-4">
-              <i className="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3.5" />
+              <i className="fa-solid fa-magnifying-glass text-slate-500 text-xs absolute left-3.5" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={isMr ? 'Search (काम, ऑफिसर किंवा जिल्हा)...' : 'Search tasks, officers...'}
-                className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg text-[#0F294A] placeholder:text-slate-400 focus:outline-none focus:border-[#1E74C5] focus:bg-white transition-colors"
+                className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg text-[#0F294A] placeholder:text-slate-500 focus:outline-none focus:border-[#1E74C5] focus:bg-white transition-colors"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
                   aria-label="Clear search"
-                  className="absolute right-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  className="absolute right-2.5 text-slate-500 hover:text-[#0F294A] cursor-pointer"
                 >
                   <i className="fa-solid fa-xmark text-xs" />
                 </button>
@@ -309,7 +309,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         {!isDashboard && desktopSearchOpen && (
           <div className="hidden lg:block border-t border-[#E2E8F0] bg-[#F6F8FB] py-2.5">
             <div className="max-w-[720px] mx-auto px-4 relative">
-              <i className="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-7 top-1/2 -translate-y-1/2" />
+              <i className="fa-solid fa-magnifying-glass text-slate-500 text-xs absolute left-7 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 autoFocus
@@ -320,13 +320,14 @@ export const TopBar: React.FC<TopBarProps> = ({
                     ? 'सेवा, लाईव्ह डेमो किंवा पॅकेज शोधा...'
                     : 'Search services, live demos, or packages...'
                 }
-                className="w-full pl-9 pr-8 py-2 text-sm bg-white border border-[#E2E8F0] rounded-lg text-[#0F294A] focus:outline-none focus:border-[#1E74C5]"
+                className="w-full pl-9 pr-8 py-2 text-sm bg-white border border-[#E2E8F0] rounded-lg text-[#0F294A] placeholder:text-slate-500 focus:outline-none focus:border-[#1E74C5]"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
-                  className="absolute right-7 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label="Clear search"
+                  className="absolute right-7 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0F294A] cursor-pointer"
                 >
                   <i className="fa-solid fa-xmark text-xs" />
                 </button>
@@ -339,7 +340,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         {mobileMenuOpen && (
           <div className="lg:hidden border-t border-[#E2E8F0] bg-white px-4 py-4 space-y-3 shadow-md">
             <div className="relative">
-              <i className="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <i className="fa-solid fa-magnifying-glass text-slate-500 text-xs absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
