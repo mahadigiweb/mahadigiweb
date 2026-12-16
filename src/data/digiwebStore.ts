@@ -134,10 +134,43 @@ export function formatWhatsAppHref(rawNumber: string): string {
   return `https://wa.me/${normalized}`;
 }
 
+function isBlockedPrivateOrLocalHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host === '[::1]' ||
+    host.endsWith('.local')
+  ) {
+    return true;
+  }
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!ipv4) return false;
+  const a = Number(ipv4[1]);
+  const b = Number(ipv4[2]);
+  return (
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168)
+  );
+}
+
 export function sanitizeSoftwareUrl(rawUrl?: string): string {
-  const trimmed = (rawUrl || '').trim();
+  let trimmed = (rawUrl || '').trim().replace(/^["'<(\s]+|["'>)\s]+$/g, '');
   if (!trimmed) return '';
   if (/^(javascript|data|vbscript|file):/i.test(trimmed)) return '';
+
+  // If user pasted Google Drive share text containing a URL, extract the URL token
+  if (/\s/.test(trimmed)) {
+    const embedded = trimmed.match(/https?:\/\/[^\s"'<>]+/i);
+    if (!embedded) return '';
+    trimmed = embedded[0];
+  }
+
   let candidate = trimmed;
   if (!/^https?:\/\//i.test(candidate)) {
     if (/^[a-z0-9.-]+\.[a-z]{2,}/i.test(candidate)) {
@@ -149,29 +182,97 @@ export function sanitizeSoftwareUrl(rawUrl?: string): string {
   try {
     const parsed = new URL(candidate);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
-    return parsed.toString().slice(0, 500);
+    if (isBlockedPrivateOrLocalHost(parsed.hostname)) return '';
+    const finalUrl = parsed.toString();
+    // Never truncate mid-ID; reject oversized URLs cleanly to match Firestore rules (max 500)
+    if (finalUrl.length > 500) return '';
+    // Reject accidental placeholder links copied from example text
+    if (/drive\.google\.com\/file\/d\/\.\.\./i.test(finalUrl)) return '';
+    return finalUrl;
   } catch {
     return '';
+  }
+}
+
+export interface GoogleDriveFileInfo {
+  fileId: string;
+  resourceKey?: string;
+}
+
+export function extractGoogleDriveFileInfo(rawUrl?: string): GoogleDriveFileInfo | null {
+  const clean = sanitizeSoftwareUrl(rawUrl);
+  if (!clean) return null;
+
+  try {
+    const parsed = new URL(clean);
+    const host = parsed.hostname.toLowerCase();
+    const isDriveHost =
+      host === 'drive.google.com' ||
+      host === 'drive.usercontent.google.com' ||
+      host.endsWith('.drive.google.com');
+    if (!isDriveHost) return null;
+
+    // Leave folder URLs untouched (not single-file direct downloads)
+    if (/\/drive\/(?:u\/\d+\/)?(?:mobile\/)?folders\//i.test(parsed.pathname)) {
+      return null;
+    }
+
+    const resourceKeyRaw = parsed.searchParams.get('resourcekey')?.trim();
+    const resourceKey =
+      resourceKeyRaw && /^[a-zA-Z0-9_-]{4,80}$/.test(resourceKeyRaw)
+        ? resourceKeyRaw
+        : undefined;
+
+    const pathMatch = parsed.pathname.match(
+      /\/file\/(?:u\/\d+\/|a\/[^/]+\/)?d\/([a-zA-Z0-9_-]{10,})/i
+    );
+    if (pathMatch && pathMatch[1]) {
+      return { fileId: pathMatch[1], resourceKey };
+    }
+
+    const idParam = parsed.searchParams.get('id')?.trim();
+    if (
+      idParam &&
+      /^[a-zA-Z0-9_-]{10,}$/.test(idParam) &&
+      (/\/(open|uc|download)/i.test(parsed.pathname) || host === 'drive.usercontent.google.com')
+    ) {
+      return { fileId: idParam, resourceKey };
+    }
+
+    return null;
+  } catch {
+    return null;
   }
 }
 
 export function getSoftwareDownloadHref(rawUrl?: string): string {
   const clean = sanitizeSoftwareUrl(rawUrl);
   if (!clean) return '';
-  // Convert Google Drive file view links to direct download while keeping folder/other links intact
-  const fileMatch = clean.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-  if (fileMatch && fileMatch[1]) {
-    return `https://drive.google.com/uc?export=download&id=${fileMatch[1]}`;
+
+  const driveInfo = extractGoogleDriveFileInfo(clean);
+  if (driveInfo) {
+    const params = new URLSearchParams({
+      id: driveInfo.fileId,
+      export: 'download',
+      confirm: 't',
+    });
+    if (driveInfo.resourceKey) {
+      params.set('resourcekey', driveInfo.resourceKey);
+    }
+    return `https://drive.usercontent.google.com/download?${params.toString()}`;
   }
-  const openMatch = clean.match(/drive\.google\.com\/open\?(?:.*&)?id=([a-zA-Z0-9_-]+)/);
-  if (openMatch && openMatch[1]) {
-    return `https://drive.google.com/uc?export=download&id=${openMatch[1]}`;
-  }
-  const ucMatch = clean.match(/drive\.google\.com\/uc\?(?:.*&)?id=([a-zA-Z0-9_-]+)/);
-  if (ucMatch && ucMatch[1]) {
-    return `https://drive.google.com/uc?export=download&id=${ucMatch[1]}`;
-  }
+
   return clean;
+}
+
+export function getSoftwareDriveViewHref(rawUrl?: string): string {
+  const driveInfo = extractGoogleDriveFileInfo(rawUrl);
+  if (!driveInfo) return '';
+  const base = `https://drive.google.com/file/d/${encodeURIComponent(driveInfo.fileId)}/view`;
+  if (driveInfo.resourceKey) {
+    return `${base}?usp=sharing&resourcekey=${encodeURIComponent(driveInfo.resourceKey)}`;
+  }
+  return `${base}?usp=sharing`;
 }
 
 export function buildPackageWhatsAppShareUrl(

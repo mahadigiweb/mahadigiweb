@@ -17,7 +17,10 @@ import {
   VisitorStats,
   WorkLogEntry,
   buildPortalWhatsAppShareUrl,
+  extractGoogleDriveFileInfo,
   formatWhatsAppHref,
+  getSoftwareDownloadHref,
+  getSoftwareDriveViewHref,
   getWorkCommission,
   sanitizeSoftwareUrl,
 } from '../data/digiwebStore';
@@ -2687,18 +2690,71 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         : 'Software Download Link (Google Drive URL)'}
                     </label>
                     <input
-                      type="url"
+                      type="text"
+                      inputMode="url"
                       value={serviceForm.softwareDownloadUrl}
                       onChange={(e) =>
                         setServiceForm({ ...serviceForm, softwareDownloadUrl: e.target.value })
                       }
-                      placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
+                      placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing"
                       className="w-full px-3 py-2 text-xs font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
                     />
-                    <p className="text-[11px] text-slate-500 mt-1">
+                    {serviceForm.softwareDownloadUrl.trim() && (() => {
+                      const clean = sanitizeSoftwareUrl(serviceForm.softwareDownloadUrl);
+                      const driveInfo = extractGoogleDriveFileInfo(clean);
+                      const dlHref = getSoftwareDownloadHref(clean);
+                      const viewHref = getSoftwareDriveViewHref(clean);
+                      if (!clean) {
+                        return (
+                          <p className="text-[11px] text-[#EF4444] font-semibold mt-1.5">
+                            {isMr
+                              ? 'अवैध लिंक आहे! कृपया योग्य https:// किंवा Google Drive फाईल लिंक पेस्ट करा.'
+                              : 'Invalid URL. Paste a valid https:// or Google Drive file link.'}
+                          </p>
+                        );
+                      }
+                      return (
+                        <div className="mt-2 p-2.5 rounded-lg bg-[#EBF4FF]/70 border border-[#1E74C5]/25 space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="font-semibold text-[#15803d]">
+                              <i className="fa-solid fa-circle-check mr-1" />
+                              {driveInfo
+                                ? isMr
+                                  ? `Google Drive फाईल ओळखली (${driveInfo.fileId.slice(0, 12)}...)`
+                                  : `Drive File Detected (${driveInfo.fileId.slice(0, 12)}...)`
+                                : isMr
+                                ? 'डाउनलोड लिंक वैध आहे'
+                                : 'Valid download URL'}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <a
+                                href={dlHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-2 py-0.5 rounded bg-[#1E74C5] text-white font-semibold hover:bg-[#175ea3]"
+                              >
+                                {isMr ? 'डाउनलोड तपासा' : 'Test Download'}
+                              </a>
+                              {viewHref && (
+                                <a
+                                  href={viewHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-2 py-0.5 rounded bg-white border border-[#E2E8F0] text-[#0F294A] font-semibold hover:bg-slate-50"
+                                >
+                                  {isMr ? 'Drive लिंक उघडा' : 'Test View'}
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                    <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-1.5">
+                      <i className="fa-solid fa-circle-info mr-1 text-amber-600" />
                       {isMr
-                        ? 'ग्राहक या सेवेवर क्लिक करून येथून थेट सॉफ्टवेअर डाउनलोड करू शकतील.'
-                        : 'Customers clicking this service can download the software from this link.'}
+                        ? 'महत्त्वाचे (404 टाळण्यासाठी): Google Drive मधील फाईलवर Share → General Access मध्ये "Anyone with the link (Viewer)" सेट ठेवा, तरच कस्टमरला डाउनलोड करता येईल.'
+                        : 'Important (Avoid 404): Set Google Drive General Access to "Anyone with the link (Viewer)".'}
                     </p>
                   </div>
                   <div className="flex gap-2 pt-1">
@@ -2774,10 +2830,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               {isMr ? svc.titleMr : svc.titleEn}
                             </p>
                             {svc.softwareDownloadUrl && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803d] text-[10px] font-semibold">
+                              <a
+                                href={getSoftwareDownloadHref(svc.softwareDownloadUrl)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#DCFCE7] hover:bg-[#bbf7d0] text-[#15803d] text-[10px] font-semibold"
+                              >
                                 <i className="fa-solid fa-download" />
-                                {isMr ? 'सॉफ्टवेअर लिंक जोडली' : 'Download Linked'}
-                              </span>
+                                {isMr ? 'सॉफ्टवेअर लिंक तपासा' : 'Test Software Link'}
+                              </a>
                             )}
                           </div>
                           <p className="text-xs text-slate-500 mt-0.5">
@@ -2946,18 +3007,71 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         : 'Software Download Link (Google Drive URL)'}
                     </label>
                     <input
-                      type="url"
+                      type="text"
+                      inputMode="url"
                       value={pkgForm.softwareDownloadUrl}
                       onChange={(e) =>
                         setPkgForm({ ...pkgForm, softwareDownloadUrl: e.target.value })
                       }
-                      placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
+                      placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing"
                       className="w-full px-3 py-2 text-xs font-en bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg"
                     />
-                    <p className="text-[11px] text-slate-500 mt-1">
+                    {pkgForm.softwareDownloadUrl.trim() && (() => {
+                      const clean = sanitizeSoftwareUrl(pkgForm.softwareDownloadUrl);
+                      const driveInfo = extractGoogleDriveFileInfo(clean);
+                      const dlHref = getSoftwareDownloadHref(clean);
+                      const viewHref = getSoftwareDriveViewHref(clean);
+                      if (!clean) {
+                        return (
+                          <p className="text-[11px] text-[#EF4444] font-semibold mt-1.5">
+                            {isMr
+                              ? 'अवैध लिंक आहे! कृपया योग्य https:// किंवा Google Drive फाईल लिंक पेस्ट करा.'
+                              : 'Invalid URL. Paste a valid https:// or Google Drive file link.'}
+                          </p>
+                        );
+                      }
+                      return (
+                        <div className="mt-2 p-2.5 rounded-lg bg-[#EBF4FF]/70 border border-[#1E74C5]/25 space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="font-semibold text-[#15803d]">
+                              <i className="fa-solid fa-circle-check mr-1" />
+                              {driveInfo
+                                ? isMr
+                                  ? `Google Drive फाईल ओळखली (${driveInfo.fileId.slice(0, 12)}...)`
+                                  : `Drive File Detected (${driveInfo.fileId.slice(0, 12)}...)`
+                                : isMr
+                                ? 'डाउनलोड लिंक वैध आहे'
+                                : 'Valid download URL'}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <a
+                                href={dlHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-2 py-0.5 rounded bg-[#1E74C5] text-white font-semibold hover:bg-[#175ea3]"
+                              >
+                                {isMr ? 'डाउनलोड तपासा' : 'Test Download'}
+                              </a>
+                              {viewHref && (
+                                <a
+                                  href={viewHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-2 py-0.5 rounded bg-white border border-[#E2E8F0] text-[#0F294A] font-semibold hover:bg-slate-50"
+                                >
+                                  {isMr ? 'Drive लिंक उघडा' : 'Test View'}
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                    <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-1.5">
+                      <i className="fa-solid fa-circle-info mr-1 text-amber-600" />
                       {isMr
-                        ? 'ग्राहक पॅकेज/सेवेवर क्लिक करून हे सॉफ्टवेअर डाउनलोड करू शकतात.'
-                        : 'Customers clicking this package can download the software from Drive.'}
+                        ? 'महत्त्वाचे (404 टाळण्यासाठी): Google Drive मधील फाईलवर Share → General Access मध्ये "Anyone with the link (Viewer)" सेट ठेवा, तरच कस्टमरला डाउनलोड करता येईल.'
+                        : 'Important (Avoid 404): Set Google Drive General Access to "Anyone with the link (Viewer)".'}
                     </p>
                   </div>
                   <label className="flex items-center gap-2 text-xs font-semibold text-[#0F294A] cursor-pointer">
@@ -3041,10 +3155,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             </span>
                           )}
                           {pkg.softwareDownloadUrl && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803d] text-[10px] font-semibold">
+                            <a
+                              href={getSoftwareDownloadHref(pkg.softwareDownloadUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#DCFCE7] hover:bg-[#bbf7d0] text-[#15803d] text-[10px] font-semibold"
+                            >
                               <i className="fa-solid fa-download" />
-                              {isMr ? 'सॉफ्टवेअर लिंक' : 'Software Link'}
-                            </span>
+                              {isMr ? 'सॉफ्टवेअर लिंक तपासा' : 'Test Software Link'}
+                            </a>
                           )}
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5">
