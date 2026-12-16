@@ -20,7 +20,6 @@ import {
   extractGoogleDriveFileInfo,
   formatWhatsAppHref,
   getSoftwareDownloadHref,
-  getSoftwareDriveViewHref,
   getWorkCommission,
   sanitizeSoftwareUrl,
 } from '../data/digiwebStore';
@@ -2703,7 +2702,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       const clean = sanitizeSoftwareUrl(serviceForm.softwareDownloadUrl);
                       const driveInfo = extractGoogleDriveFileInfo(clean);
                       const dlHref = getSoftwareDownloadHref(clean);
-                      const viewHref = getSoftwareDriveViewHref(clean);
                       if (!clean) {
                         return (
                           <p className="text-[11px] text-[#EF4444] font-semibold mt-1.5">
@@ -2726,26 +2724,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 ? 'डाउनलोड लिंक वैध आहे'
                                 : 'Valid download URL'}
                             </span>
-                            <div className="flex items-center gap-2">
-                              <a
-                                href={dlHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-2 py-0.5 rounded bg-[#1E74C5] text-white font-semibold hover:bg-[#175ea3]"
-                              >
-                                {isMr ? 'डाउनलोड तपासा' : 'Test Download'}
-                              </a>
-                              {viewHref && (
-                                <a
-                                  href={viewHref}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="px-2 py-0.5 rounded bg-white border border-[#E2E8F0] text-[#0F294A] font-semibold hover:bg-slate-50"
-                                >
-                                  {isMr ? 'Drive लिंक उघडा' : 'Test View'}
-                                </a>
-                              )}
-                            </div>
+                            <a
+                              href={dlHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-2.5 py-0.5 rounded bg-[#1E74C5] text-white font-semibold hover:bg-[#175ea3]"
+                            >
+                              {isMr ? 'लिंक तपासा (Open & Download)' : 'Test Link'}
+                            </a>
                           </div>
                         </div>
                       );
@@ -3020,7 +3006,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       const clean = sanitizeSoftwareUrl(pkgForm.softwareDownloadUrl);
                       const driveInfo = extractGoogleDriveFileInfo(clean);
                       const dlHref = getSoftwareDownloadHref(clean);
-                      const viewHref = getSoftwareDriveViewHref(clean);
                       if (!clean) {
                         return (
                           <p className="text-[11px] text-[#EF4444] font-semibold mt-1.5">
@@ -3043,26 +3028,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 ? 'डाउनलोड लिंक वैध आहे'
                                 : 'Valid download URL'}
                             </span>
-                            <div className="flex items-center gap-2">
-                              <a
-                                href={dlHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-2 py-0.5 rounded bg-[#1E74C5] text-white font-semibold hover:bg-[#175ea3]"
-                              >
-                                {isMr ? 'डाउनलोड तपासा' : 'Test Download'}
-                              </a>
-                              {viewHref && (
-                                <a
-                                  href={viewHref}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="px-2 py-0.5 rounded bg-white border border-[#E2E8F0] text-[#0F294A] font-semibold hover:bg-slate-50"
-                                >
-                                  {isMr ? 'Drive लिंक उघडा' : 'Test View'}
-                                </a>
-                              )}
-                            </div>
+                            <a
+                              href={dlHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-2.5 py-0.5 rounded bg-[#1E74C5] text-white font-semibold hover:bg-[#175ea3]"
+                            >
+                              {isMr ? 'लिंक तपासा (Open & Download)' : 'Test Link'}
+                            </a>
                           </div>
                         </div>
                       );

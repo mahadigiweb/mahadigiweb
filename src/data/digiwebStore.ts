@@ -251,28 +251,18 @@ export function getSoftwareDownloadHref(rawUrl?: string): string {
 
   const driveInfo = extractGoogleDriveFileInfo(clean);
   if (driveInfo) {
-    const params = new URLSearchParams({
-      id: driveInfo.fileId,
-      export: 'download',
-      confirm: 't',
-    });
+    const base = `https://drive.google.com/file/d/${encodeURIComponent(driveInfo.fileId)}/view`;
     if (driveInfo.resourceKey) {
-      params.set('resourcekey', driveInfo.resourceKey);
+      return `${base}?usp=sharing&resourcekey=${encodeURIComponent(driveInfo.resourceKey)}`;
     }
-    return `https://drive.usercontent.google.com/download?${params.toString()}`;
+    return `${base}?usp=sharing`;
   }
 
   return clean;
 }
 
 export function getSoftwareDriveViewHref(rawUrl?: string): string {
-  const driveInfo = extractGoogleDriveFileInfo(rawUrl);
-  if (!driveInfo) return '';
-  const base = `https://drive.google.com/file/d/${encodeURIComponent(driveInfo.fileId)}/view`;
-  if (driveInfo.resourceKey) {
-    return `${base}?usp=sharing&resourcekey=${encodeURIComponent(driveInfo.resourceKey)}`;
-  }
-  return `${base}?usp=sharing`;
+  return getSoftwareDownloadHref(rawUrl);
 }
 
 export function buildPackageWhatsAppShareUrl(

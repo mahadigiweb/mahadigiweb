@@ -5,7 +5,6 @@ import {
   PortalService,
   buildServiceWhatsAppShareUrl,
   getSoftwareDownloadHref,
-  getSoftwareDriveViewHref,
 } from '../data/digiwebStore';
 
 interface ServicesPageProps {
@@ -102,7 +101,6 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {filteredServices.map((svc) => {
               const downloadHref = getSoftwareDownloadHref(svc.softwareDownloadUrl);
-              const driveViewHref = getSoftwareDriveViewHref(svc.softwareDownloadUrl);
               return (
                 <div
                   key={svc.id}
@@ -134,44 +132,22 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                     onClick={(e) => e.stopPropagation()}
                   >
                     {downloadHref ? (
-                      <>
-                        <a
-                          href={downloadHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() =>
-                            onTrackSoftwareDownload?.({
-                              itemId: svc.id,
-                              itemType: 'service',
-                              itemName: svc.titleMr || svc.titleEn,
-                            })
-                          }
-                          className="w-full py-2.5 px-4 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-xs sm:text-sm font-semibold rounded-lg inline-flex items-center justify-center gap-2 transition-colors"
-                        >
-                          <i className="fa-solid fa-cloud-arrow-down" />
-                          <span>{isMr ? 'सॉफ्टवेअर डाउनलोड करा' : 'Download Software'}</span>
-                        </a>
-                        {driveViewHref && (
-                          <a
-                            href={driveViewHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() =>
-                              onTrackSoftwareDownload?.({
-                                itemId: svc.id,
-                                itemType: 'service',
-                                itemName: svc.titleMr || svc.titleEn,
-                              })
-                            }
-                            className="w-full py-1.5 px-3 bg-[#F6F8FB] hover:bg-slate-200/70 border border-[#E2E8F0] text-[#0F294A] text-[11px] font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors"
-                          >
-                            <i className="fa-brands fa-google-drive text-[#1E74C5]" />
-                            <span>
-                              {isMr ? 'Google Drive मध्ये उघडा (पर्यायी)' : 'Open in Google Drive'}
-                            </span>
-                          </a>
-                        )}
-                      </>
+                      <a
+                        href={downloadHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          onTrackSoftwareDownload?.({
+                            itemId: svc.id,
+                            itemType: 'service',
+                            itemName: svc.titleMr || svc.titleEn,
+                          })
+                        }
+                        className="w-full py-2.5 px-4 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-xs sm:text-sm font-semibold rounded-lg inline-flex items-center justify-center gap-2 transition-colors"
+                      >
+                        <i className="fa-solid fa-cloud-arrow-down" />
+                        <span>{isMr ? 'सॉफ्टवेअर डाउनलोड करा' : 'Download Software'}</span>
+                      </a>
                     ) : (
                       <button
                         type="button"
@@ -232,53 +208,24 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
               </p>
 
               {getSoftwareDownloadHref(selectedService.softwareDownloadUrl) ? (
-                <div className="space-y-2">
-                  <a
-                    href={getSoftwareDownloadHref(selectedService.softwareDownloadUrl)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() =>
-                      onTrackSoftwareDownload?.({
-                        itemId: selectedService.id,
-                        itemType: 'service',
-                        itemName: selectedService.titleMr || selectedService.titleEn,
-                      })
-                    }
-                    className="w-full py-3 px-4 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <i className="fa-solid fa-cloud-arrow-down text-base" />
-                    <span>
-                      {isMr ? 'सॉफ्टवेअर डाउनलोड करा (थेट डाउनलोड)' : 'Download Software (Direct)'}
-                    </span>
-                  </a>
-                  {getSoftwareDriveViewHref(selectedService.softwareDownloadUrl) && (
-                    <>
-                      <a
-                        href={getSoftwareDriveViewHref(selectedService.softwareDownloadUrl)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() =>
-                          onTrackSoftwareDownload?.({
-                            itemId: selectedService.id,
-                            itemType: 'service',
-                            itemName: selectedService.titleMr || selectedService.titleEn,
-                          })
-                        }
-                        className="w-full py-2.5 px-4 bg-[#F6F8FB] hover:bg-slate-200/70 border border-[#E2E8F0] text-[#0F294A] text-xs sm:text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
-                      >
-                        <i className="fa-brands fa-google-drive text-[#1E74C5] text-base" />
-                        <span>
-                          {isMr ? 'Google Drive मध्ये उघडा (पर्यायी लिंक)' : 'Open in Google Drive (Fallback)'}
-                        </span>
-                      </a>
-                      <p className="text-[11px] text-slate-500 text-center">
-                        {isMr
-                          ? 'थेट डाउनलोड सुरू न झाल्यास "Google Drive मध्ये उघडा" वर क्लिक करून डाउनलोड करा.'
-                          : 'If direct download does not start, use "Open in Google Drive".'}
-                      </p>
-                    </>
-                  )}
-                </div>
+                <a
+                  href={getSoftwareDownloadHref(selectedService.softwareDownloadUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() =>
+                    onTrackSoftwareDownload?.({
+                      itemId: selectedService.id,
+                      itemType: 'service',
+                      itemName: selectedService.titleMr || selectedService.titleEn,
+                    })
+                  }
+                  className="w-full py-3 px-4 bg-[#1E74C5] hover:bg-[#175ea3] text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
+                >
+                  <i className="fa-brands fa-google-drive text-base" />
+                  <span>
+                    {isMr ? 'सॉफ्टवेअर डाउनलोड करा (Google Drive)' : 'Download Software (Google Drive)'}
+                  </span>
+                </a>
               ) : (
                 <div className="bg-[#F6F8FB] border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-xs text-slate-500">
                   {isMr
