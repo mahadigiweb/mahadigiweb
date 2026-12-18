@@ -5,6 +5,7 @@ import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { DemosPage } from './components/DemosPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomePage } from './components/HomePage';
+import { IntroSplashScreen } from './components/IntroSplashScreen';
 import { NextGen3DPage } from './components/NextGen3DPage';
 import { NotFoundPage } from './components/NotFoundPage';
 import { BookServiceModal } from './components/PortalModals';
@@ -212,6 +213,9 @@ function getSeoMetadataForView(
 function DigiwebPortalApp() {
   const [lang, setLang] = useState<Lang>('mr');
   const [activeView, setActiveView] = useState<AppView>(() => getInitialPublicView());
+  const [showIntroSplash, setShowIntroSplash] = useState<boolean>(
+    () => getInitialPublicView() === 'home'
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [state, setState] = useState<PortalState>(() => loadPortalState());
   const stateRef = useRef<PortalState>(state);
@@ -1118,6 +1122,13 @@ function DigiwebPortalApp() {
         isDashboard ? '' : 'pb-16 lg:pb-0'
       }`}
     >
+      {showIntroSplash && (
+        <IntroSplashScreen
+          lang={lang}
+          onComplete={() => setShowIntroSplash(false)}
+        />
+      )}
+
       <TopBar
         lang={lang}
         brand={state.brand}
