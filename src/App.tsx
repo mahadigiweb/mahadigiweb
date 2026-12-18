@@ -5,6 +5,7 @@ import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { DemosPage } from './components/DemosPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomePage } from './components/HomePage';
+import { NextGen3DPage } from './components/NextGen3DPage';
 import { NotFoundPage } from './components/NotFoundPage';
 import { BookServiceModal } from './components/PortalModals';
 import { PricingPage } from './components/PricingPage';
@@ -92,10 +93,14 @@ function getInitialPublicView(): AppView {
     const viewParam = new URLSearchParams(window.location.search).get('view');
 
     if (viewParam !== null) {
+      if (viewParam === 'nextgen-3d') {
+        return 'contact';
+      }
       if (
         viewParam === 'home' ||
         viewParam === 'services' ||
         viewParam === 'demos' ||
+        viewParam === 'contact' ||
         viewParam === 'pricing' ||
         viewParam === 'sales-login' ||
         viewParam === 'terms'
@@ -108,6 +113,9 @@ function getInitialPublicView(): AppView {
     if (pathname === '/' || pathname === '/index.html') return 'home';
     if (pathname === '/services') return 'services';
     if (pathname === '/demos') return 'demos';
+    if (pathname === '/contact' || pathname === '/nextgen-3d' || pathname === '/3d') {
+      return 'contact';
+    }
     if (pathname === '/pricing') return 'pricing';
     if (pathname === '/sales-login') return 'sales-login';
     if (pathname === '/terms' || pathname === '/privacy') return 'terms';
@@ -137,6 +145,15 @@ function getSeoMetadataForView(
         description: isMr
           ? 'आमच्या डिजिटल सेवा आणि वेब टूल्सचे थेट HTML डेमो वापरून पहा.'
           : 'Test live interactive HTML demos of our digital tools and business web portals.',
+      };
+    case 'contact':
+      return {
+        title: isMr
+          ? `संपर्क – ${brandTitle}`
+          : `Contact – ${brandTitle}`,
+        description: isMr
+          ? 'MahaDigiWeb Solution शी संपर्क साधा — आरोग्य, शिक्षण, शेती आणि व्यापार क्षेत्रासाठी आधुनिक कस्टम सॉफ्टवेअर व ऑफलाईन सोल्यूशन्स.'
+          : 'Contact MahaDigiWeb Solution — custom software, web applications & offline desktop solutions.',
       };
     case 'pricing':
       return {
@@ -535,6 +552,7 @@ function DigiwebPortalApp() {
       view === 'home' ||
       view === 'services' ||
       view === 'demos' ||
+      view === 'contact' ||
       view === 'pricing' ||
       view === 'sales-login' ||
       view === 'terms'
@@ -1161,6 +1179,13 @@ function DigiwebPortalApp() {
           />
         )}
 
+        {activeView === 'contact' && (
+          <NextGen3DPage
+            lang={lang}
+            brandTitle={lang === 'mr' ? state.brand.titleMr : state.brand.titleEn}
+          />
+        )}
+
         {activeView === 'pricing' && (
           <PricingPage
             lang={lang}
@@ -1330,6 +1355,13 @@ function DigiwebPortalApp() {
               className="hover:text-[#0F294A] cursor-pointer py-1"
             >
               {lang === 'mr' ? 'डेमो' : 'Demos'}
+            </button>
+            <button
+              type="button"
+              onClick={() => switchView('contact')}
+              className="hover:text-[#0F294A] cursor-pointer py-1"
+            >
+              {lang === 'mr' ? 'संपर्क' : 'Contact'}
             </button>
             <button
               type="button"

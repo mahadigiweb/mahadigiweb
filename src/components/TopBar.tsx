@@ -49,6 +49,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     { id: 'services', icon: 'fa-solid fa-briefcase', labelMr: 'आपल्या सेवा', shortMr: 'सेवा', labelEn: 'Services' },
     { id: 'demos', icon: 'fa-solid fa-laptop-code', labelMr: 'पोर्टफोलिओ व डेमो', shortMr: 'डेमो', labelEn: 'Demos' },
     { id: 'pricing', icon: 'fa-solid fa-tags', labelMr: 'पॅकेजेस', shortMr: 'पॅकेजेस', labelEn: 'Pricing' },
+    { id: 'contact', icon: 'fa-solid fa-phone-volume', labelMr: 'संपर्क', shortMr: 'संपर्क', labelEn: 'Contact' },
     {
       id: 'sales-login',
       icon: 'fa-solid fa-user-shield',
@@ -56,6 +57,19 @@ export const TopBar: React.FC<TopBarProps> = ({
       shortMr: 'लॉगिन',
       labelEn: 'Sales Login',
     },
+  ];
+
+  const desktopNavPages: {
+    id: AppView;
+    labelMr: string;
+    labelEn: string;
+  }[] = [
+    { id: 'home', labelMr: 'मुख्य पृष्ठ', labelEn: 'Home' },
+    { id: 'services', labelMr: 'आपल्या सेवा', labelEn: 'Services' },
+    { id: 'demos', labelMr: 'डेमो', labelEn: 'Demos' },
+    { id: 'pricing', labelMr: 'पॅकेजेस', labelEn: 'Pricing' },
+    { id: 'contact', labelMr: 'संपर्क', labelEn: 'Contact' },
+    { id: 'sales-login', labelMr: 'सेल्स लॉगिन', labelEn: 'Sales Login' },
   ];
 
   const handleMobileNav = (view: AppView) => {
@@ -134,8 +148,8 @@ export const TopBar: React.FC<TopBarProps> = ({
               )}
             </div>
           ) : (
-            <nav className="hidden lg:flex items-center gap-6 text-sm font-medium shrink-0">
-              {navPages.map((page) => {
+            <nav className="hidden lg:flex items-center gap-5 text-sm font-medium shrink-0">
+              {desktopNavPages.map((page) => {
                 const isActive = activeView === page.id;
                 return (
                   <button
@@ -379,6 +393,19 @@ export const TopBar: React.FC<TopBarProps> = ({
               )}
             </div>
 
+            <button
+              type="button"
+              onClick={() => handleMobileNav('contact')}
+              className={`w-full min-h-[44px] px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 border cursor-pointer ${
+                activeView === 'contact'
+                  ? 'bg-[#020617] text-cyan-300 border-cyan-500/40'
+                  : 'bg-[#0F294A]/5 text-[#0F294A] border-[#E2E8F0]'
+              }`}
+            >
+              <i className="fa-solid fa-phone-volume text-[#1E74C5]" />
+              <span>{isMr ? 'संपर्क पेज पहा' : 'Contact Page'}</span>
+            </button>
+
             {isDashboard ? (
               <button
                 type="button"
@@ -411,7 +438,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           aria-label="Mobile navigation"
           className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] shadow-[0_-2px_10px_rgba(15,41,74,0.06)]"
         >
-          <div className="grid grid-cols-5 h-16">
+          <div className="grid grid-cols-6 h-16">
             {navPages.map((page) => {
               const isActive = activeView === page.id;
               return (

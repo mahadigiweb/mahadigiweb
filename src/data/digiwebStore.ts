@@ -2,6 +2,7 @@ export type AppView =
   | 'home'
   | 'services'
   | 'demos'
+  | 'contact'
   | 'pricing'
   | 'sales-login'
   | 'officer'
@@ -354,6 +355,30 @@ export function buildPortalWhatsAppShareUrl(
         `✅ Software Downloads & Live Demos Available`,
         `\n🌐 Visit our portal & explore live demos:`,
         websiteUrl,
+      ];
+  return `https://wa.me/?text=${encodeURIComponent(lines.filter(Boolean).join('\n'))}`;
+}
+
+export const NEXTGEN_3D_HTML_PATH = '/assets/aistudio/MahaDigiWeb_NextGen_3D-v3_3e7e8d36.html';
+
+export function buildNextGen3DWhatsAppShareUrl(
+  brandTitle: string,
+  pageUrl: string,
+  lang: Lang
+): string {
+  const isMr = lang === 'mr';
+  const lines = isMr
+    ? [
+        `✨ *${brandTitle}* — संपर्क व सॉफ्टवेअर सोल्युशन्स!`,
+        `🏥 आरोग्य · 🎓 शिक्षण · 🌱 शेती · 🛒 व्यापार क्षेत्रासाठी कस्टम सॉफ्टवेअर व १००% ऑफलाईन डेस्कटॉप सोल्यूशन्स.`,
+        `\n🌐 स्वतंत्र संपर्क पेज पहा व शेअर करा:`,
+        pageUrl,
+      ]
+    : [
+        `✨ *${brandTitle}* — Contact & Custom Software Solutions!`,
+        `🏥 Healthcare · 🎓 Education · 🌱 Agriculture · 🛒 Business & Offline (.EXE) Solutions.`,
+        `\n🌐 View & Share Contact Page:`,
+        pageUrl,
       ];
   return `https://wa.me/?text=${encodeURIComponent(lines.filter(Boolean).join('\n'))}`;
 }

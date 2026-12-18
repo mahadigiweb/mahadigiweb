@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="MahaDigiWeb Solution - Next-Gen 3D Software Developer Experience.">
+<title>MahaDigiWeb Solution | Next-Gen 3D Animation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #020617;
+  --surface: rgba(15, 23, 42, 0.62);
+  --surface-bright: rgba(30, 41, 59, 0.85);
+  --cyan: #00f0ff;
+  --violet: #8b5cf6;
+  --orange: #ff7a18;
+  --gold: #ffb347;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Poppins', 'Noto Sans Devanagari', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  overflow-x: hidden;
+}
+
+/* Scroll Progress Beam */
+.scroll-beam {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0%;
+  background: linear-gradient(90deg, var(--cyan), var(--violet), var(--orange), var(--gold));
+  z-index: 100;
+  box-shadow: 0 0 14px var(--cyan);
+}
+
+/* Next-Gen 3D Canvas */
+#nextgen-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Ambient Volumetric Orbs */
+.orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(110px);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.32;
+  animation: orbDrift 14s ease-in-out infinite alternate;
+}
+.orb-1 { width: 420px; height: 420px; background: #0284c7; top: -120px; left: -120px; }
+.orb-2 { width: 380px; height: 380px; background: #7c3aed; bottom: -120px; right: -100px; animation-delay: -5s; }
+.orb-3 { width: 260px; height: 260px; background: #ea580c; top: 45%; left: 55%; opacity: 0.16; animation-delay: -9s; }
+
+@keyframes orbDrift {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(35px, -28px) scale(1.12); }
+}
+
+a { text-decoration: none; color: inherit; }
+
+.wrap {
+  width: min(1180px, 92%);
+  margin: auto;
+  position: relative;
+  z-index: 2;
+}
+
+/* Header */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(0, 240, 255, 0.16);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 0;
+  gap: 16px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 800;
+  font-size: 19px;
+}
+
+.logo-cube {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--orange), var(--gold));
+  color: #020617;
+  display: grid;
+  place-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 800;
+  font-size: 19px;
+  box-shadow: 0 0 24px rgba(255, 122, 24, 0.45);
+  animation: cubeFloat 5s ease-in-out infinite;
+}
+
+@keyframes cubeFloat {
+  0%, 100% { transform: perspective(500px) rotateY(-18deg) rotateX(10deg) translateY(0); }
+  50% { transform: perspective(500px) rotateY(22deg) rotateX(-12deg) translateY(-4px); }
+}
+
+nav { display: flex; gap: 24px; font-size: 14px; color: #cbd5e1; }
+nav a { position: relative; transition: color 0.25s; }
+nav a:hover { color: var(--cyan); }
+nav a::after {
+  content: "";
+  position: absolute;
+  left: 0; bottom: -4px;
+  width: 0; height: 2px;
+  background: linear-gradient(90deg, var(--cyan), var(--orange));
+  transition: width 0.25s ease;
+}
+nav a:hover::after { width: 100%; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 22px;
+  border-radius: 11px;
+  font-weight: 700;
+  font-size: 14px;
+  background: linear-gradient(135deg, var(--orange), var(--gold));
+  color: #020617;
+  box-shadow: 0 8px 28px rgba(255, 122, 24, 0.35);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn::before {
+  content: "";
+  position: absolute;
+  top: 0; left: -100%;
+  width: 60%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent);
+  transform: skewX(-22deg);
+  transition: left 0.55s ease;
+}
+.btn:hover::before { left: 140%; }
+.btn:hover { transform: translateY(-2px); box-shadow: 0 12px 34px rgba(255, 122, 24, 0.55); }
+
+.btn-ghost {
+  background: rgba(0, 240, 255, 0.06);
+  color: var(--cyan);
+  border: 1px solid rgba(0, 240, 255, 0.4);
+  box-shadow: inset 0 0 18px rgba(0, 240, 255, 0.08);
+}
+.btn-ghost:hover { background: rgba(0, 240, 255, 0.14); }
+
+/* Hero */
+.hero {
+  padding: 82px 0 70px;
+  perspective: 1400px;
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 44px;
+  align-items: center;
+}
+
+.badge-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--cyan);
+  background: rgba(0, 240, 255, 0.08);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  padding: 6px 14px;
+  border-radius: 999px;
+  margin-bottom: 18px;
+}
+
+.pulse-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 12px #22c55e;
+  animation: pulseRing 1.6s infinite;
+}
+
+@keyframes pulseRing {
+  0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+  70% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+
+h1 {
+  font-size: clamp(34px, 5vw, 56px);
+  line-height: 1.15;
+  font-weight: 800;
+  margin-bottom: 18px;
+}
+
+.grad-text {
+  background: linear-gradient(90deg, var(--gold), var(--orange), var(--cyan), var(--violet));
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gradShift 6s linear infinite;
+}
+
+@keyframes gradShift {
+  0% { background-position: 0% center; }
+  100% { background-position: 220% center; }
+}
+
+.hero-p {
+  color: #cbd5e1;
+  font-size: 16.5px;
+  max-width: 600px;
+  margin-bottom: 28px;
+}
+
+.actions { display: flex; gap: 14px; flex-wrap: wrap; }
+
+/* 3D Holographic Console */
+.holo-deck {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.2s ease-out;
+}
+
+.holo-ring {
+  position: absolute;
+  inset: -18px;
+  border-radius: 28px;
+  border: 1px dashed rgba(0, 240, 255, 0.32);
+  animation: ringSpin 22s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes ringSpin {
+  to { transform: rotate(360deg); }
+}
+
+.console-3d {
+  position: relative;
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.92), rgba(2, 6, 23, 0.96));
+  border: 1px solid rgba(0, 240, 255, 0.38);
+  border-radius: 22px;
+  padding: 22px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.7), 0 0 40px rgba(0, 240, 255, 0.14);
+  overflow: hidden;
+}
+
+.scanline {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 0%, rgba(0, 240, 255, 0.08) 50%, transparent 100%);
+  height: 36%;
+  animation: scanMove 4.5s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes scanMove {
+  0% { transform: translateY(-120%); }
+  100% { transform: translateY(320%); }
+}
+
+.console-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dots { display: flex; gap: 6px; }
+.dots span { width: 10px; height: 10px; border-radius: 50%; }
+.dots span:nth-child(1) { background: #f43f5e; }
+.dots span:nth-child(2) { background: #f59e0b; }
+.dots span:nth-child(3) { background: #10b981; }
+
+.code-view {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  line-height: 1.8;
+  margin-bottom: 18px;
+}
+.kw { color: #c084fc; }
+.fn { color: #38bdf8; }
+.str { color: #4ade80; }
+.num { color: #fbbf24; }
+
+.metrics-4 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.m-box {
+  background: rgba(2, 6, 23, 0.78);
+  border: 1px solid rgba(0, 240, 255, 0.2);
+  border-radius: 12px;
+  padding: 12px;
+  transition: transform 0.25s ease, border-color 0.25s ease;
+}
+.m-box:hover { transform: translateY(-4px); border-color: var(--cyan); }
+.m-box b { display: block; font-family: 'JetBrains Mono', monospace; font-size: 18px; color: var(--gold); }
+.m-box small { font-size: 12px; color: #cbd5e1; }
+
+/* Sections & Scroll Reveal */
+section { padding: 68px 0; position: relative; z-index: 2; }
+
+.reveal {
+  opacity: 0;
+  transform: translateY(30px) scale(0.98);
+  transition: opacity 0.75s cubic-bezier(.2,.8,.2,1), transform 0.75s cubic-bezier(.2,.8,.2,1);
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.section-head { text-align: center; max-width: 720px; margin: 0 auto 40px; }
+.kicker { font-family: 'JetBrains Mono', monospace; color: var(--cyan); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; }
+.section-head h2 { font-size: clamp(26px, 4vw, 38px); margin: 8px 0 10px; }
+.section-head p { color: var(--muted); }
+
+.services-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.card-holo {
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 20px;
+  padding: 26px;
+  transition: transform 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.card-holo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(0, 240, 255, 0.16), transparent 55%);
+  pointer-events: none;
+}
+
+.card-holo:hover {
+  border-color: rgba(0, 240, 255, 0.55);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+}
+
+.card-top { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.ico-3d {
+  width: 52px; height: 52px;
+  border-radius: 14px;
+  background: rgba(0, 240, 255, 0.1);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  display: grid; place-items: center;
+  font-size: 25px;
+  animation: iconHover 3.5s ease-in-out infinite;
+}
+@keyframes iconHover {
+  0%, 100% { transform: translateY(0) rotateZ(0deg); }
+  50% { transform: translateY(-5px) rotateZ(4deg); }
+}
+
+.card-holo p { color: #cbd5e1; font-size: 14px; margin-bottom: 14px; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  color: var(--cyan);
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px solid rgba(0, 240, 255, 0.25);
+  padding: 5px 11px;
+  border-radius: 999px;
+}
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+
+.feat-card {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 16px;
+  padding: 22px;
+  transition: transform 0.25s ease, border-color 0.25s ease;
+}
+.feat-card:hover { transform: translateY(-6px); border-color: rgba(255, 179, 71, 0.55); }
+.feat-card .f-ico { font-size: 28px; margin-bottom: 8px; }
+.feat-card h3 { color: var(--gold); font-size: 17px; margin-bottom: 6px; }
+.feat-card p { color: #cbd5e1; font-size: 13.5px; }
+
+.banner {
+  background: linear-gradient(120deg, var(--orange), var(--gold));
+  color: #020617;
+  padding: 42px 0;
+  position: relative;
+  z-index: 2;
+}
+.banner-inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.banner h2 { font-size: clamp(24px, 3.5vw, 34px); font-weight: 800; }
+.banner .btn-dark {
+  background: #020617;
+  color: var(--cyan);
+  padding: 12px 24px;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: center; }
+.contact-card {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  border-radius: 22px;
+  padding: 28px;
+}
+.c-row { display: flex; gap: 14px; align-items: center; padding: 13px 0; border-bottom: 1px solid rgba(148, 163, 184, 0.16); }
+.c-row:last-of-type { border-bottom: none; }
+.c-row small { display: block; color: var(--muted); font-size: 12px; }
+.c-row strong { font-family: 'JetBrains Mono', monospace; font-size: 16px; }
+
+footer {
+  background: #01040f;
+  border-top: 1px solid rgba(0, 240, 255, 0.14);
+  text-align: center;
+  padding: 22px 0;
+  font-size: 13px;
+  color: var(--muted);
+  position: relative;
+  z-index: 2;
+}
+
+@media (max-width: 820px) {
+  nav { display: none; }
+  .hero-grid, .services-grid, .contact-grid { grid-template-columns: 1fr; }
+  .features-grid { grid-template-columns: repeat(2, 1fr); }
+  .holo-ring { display: none; }
+}
+@media (max-width: 520px) { .features-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="scroll-beam" id="scrollBeam"></div>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+<canvas id="nextgen-canvas"></canvas>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#">
+      <span class="logo-cube">3D</span>
+      <span>MahaDigiWeb <span style="color:#ffb347">Solution</span></span>
+    </a>
+    <nav>
+      <a href="#services">सेवा</a>
+      <a href="#features">वैशिष्ट्ये</a>
+      <a href="#about">आमच्याबद्दल</a>
+      <a href="#contact">संपर्क</a>
+    </nav>
+    <a class="btn" href="tel:8530978413">संपर्क करा ↗</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="reveal visible">
+        <div class="badge-live"><span class="pulse-dot"></span> NEXT-GEN 3D ENGINE • OFFLINE + WEB</div>
+        <h1>तुमच्या व्यवसायाला द्या<br><span class="grad-text">नेक्स्ट-जनरेशन 3D गती!</span></h1>
+        <p class="hero-p">MahaDigiWeb Solution — आरोग्य, शिक्षण, शेती आणि व्यापार क्षेत्रासाठी आधुनिक कस्टम सॉफ्टवेअर, वेब अ‍ॅप्लिकेशन्स आणि १००% ऑफलाईन डेस्कटॉप सोल्यूशन्स.</p>
+        <div class="actions">
+          <a class="btn" href="#contact">आजच संपर्क साधा →</a>
+          <a class="btn btn-ghost" href="#services">आमच्या सेवा पहा</a>
+        </div>
+      </div>
+
+      <div class="holo-deck" id="holoDeck">
+        <div class="holo-ring"></div>
+        <div class="console-3d">
+          <div class="scanline"></div>
+          <div class="console-bar">
+            <div class="dots"><span></span><span></span><span></span></div>
+            <span>nextgen-core.ts</span>
+          </div>
+          <div class="code-view">
+            <div><span class="kw">export const</span> <span class="fn">MahaDigiWeb</span> = {</div>
+            <div>&nbsp;&nbsp;runtime: <span class="str">"Windows .EXE + LAN"</span>,</div>
+            <div>&nbsp;&nbsp;storage: <span class="str">"SQLite Encrypted"</span>,</div>
+            <div>&nbsp;&nbsp;phones: [<span class="num">8530978413</span>, <span class="num">9011133698</span>, <span class="num">9309866701</span>],</div>
+            <div>&nbsp;&nbsp;channel: <span class="str">"https://whatsapp.com/channel/0029Vb9RWv10wajn7krllT1k"</span></div>
+            <div>};</div>
+          </div>
+          <div class="metrics-4">
+            <div class="m-box"><b>01</b><small>Custom Software</small></div>
+            <div class="m-box"><b>02</b><small>Offline (.EXE)</small></div>
+            <div class="m-box"><b>03</b><small>Web Applications</small></div>
+            <div class="m-box"><b>04</b><small>A4/A5 PDF Ready</small></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="services" class="reveal">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">Our Services</span>
+        <h2>प्रत्येक क्षेत्रासाठी डिजिटल उपाय</h2>
+        <p>तुमच्या संस्थेचे किंवा व्यवसायाचे काम अधिक सोपे, जलद आणि व्यवस्थित करण्यासाठी उपयुक्त सॉफ्टवेअर सोल्यूशन्स.</p>
+      </div>
+      <div class="services-grid">
+        <article class="card-holo">
+          <div class="card-top"><div class="ico-3d">🏥</div><h3>आरोग्य व वैद्यकीय क्षेत्र</h3></div>
+          <p>क्लिनिक, हॉस्पिटल आणि फार्मसीच्या दैनंदिन व्यवस्थापनासाठी डिजिटल प्रणाली.</p>
+          <div class="tags"><span class="tag">EMR + HIS</span><span class="tag">Rx + AI</span><span class="tag">Pharmacy</span><span class="tag">LAN Multi-Desk</span></div>
+        </article>
+        <article class="card-holo">
+          <div class="card-top"><div class="ico-3d">🎓</div><h3>शिक्षण क्षेत्र</h3></div>
+          <p>शाळा, शिक्षक आणि विद्यार्थ्यांच्या व्यवस्थापनासाठी एकात्मिक उपाय.</p>
+          <div class="tags"><span class="tag">School ERP</span><span class="tag">Timetable</span><span class="tag">CCE</span><span class="tag">Mock Tests</span></div>
+        </article>
+        <article class="card-holo">
+          <div class="card-top"><div class="ico-3d">🌱</div><h3>शेती व कृषी उद्योग</h3></div>
+          <p>कृषी सेवा केंद्र, बियाणे, खते आणि अ‍ॅग्रो उत्पादनांच्या व्यवस्थापनासाठी सॉफ्टवेअर.</p>
+          <div class="tags"><span class="tag">Agro ERP</span><span class="tag">Stock</span><span class="tag">GST Billing</span><span class="tag">Reports</span></div>
+        </article>
+        <article class="card-holo">
+          <div class="card-top"><div class="ico-3d">🛒</div><h3>व्यापार व स्थानिक प्रशासन</h3></div>
+          <p>व्यवसाय, रिटेल दुकाने आणि स्थानिक संस्थांसाठी कस्टम डिजिटल प्रणाली.</p>
+          <div class="tags"><span class="tag">Web Apps</span><span class="tag">POS</span><span class="tag">Custom Tools</span><span class="tag">A4/A5 PDF</span></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="reveal">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">Why MahaDigiWeb</span>
+        <h2>आमची खास वैशिष्ट्ये</h2>
+        <p>प्रत्यक्ष वापर, सोपी कार्यपद्धती आणि संस्थेच्या गरजांवर आधारित सॉफ्टवेअर विकास.</p>
+      </div>
+      <div class="features-grid">
+        <div class="feat-card"><div class="f-ico">🔒</div><h3>डेटा सुरक्षा</h3><p>स्थानिक डेटाबेस, बॅकअप आणि सुरक्षित डेटा व्यवस्थापनाचे पर्याय.</p></div>
+        <div class="feat-card"><div class="f-ico">🖥️</div><h3>ऑफलाईन सॉफ्टवेअर</h3><p>गरजेनुसार इंटरनेटशिवाय चालणारे Windows Desktop पर्याय.</p></div>
+        <div class="feat-card"><div class="f-ico">🌐</div><h3>वेब अ‍ॅप्लिकेशन्स</h3><p>आधुनिक वेब तंत्रज्ञानावर आधारित डिजिटल सोल्यूशन्स.</p></div>
+        <div class="feat-card"><div class="f-ico">🇮🇳</div><h3>मराठी + इंग्रजी</h3><p>वापरकर्त्यांच्या सोयीसाठी द्विभाषिक इंटरफेसचे पर्याय.</p></div>
+        <div class="feat-card"><div class="f-ico">🖨️</div><h3>प्रिंट व PDF रेडी</h3><p>व्यवस्थित A4/A5 बिल, रिपोर्ट्स आणि PDF लेआउट्स.</p></div>
+        <div class="feat-card"><div class="f-ico">⚙️</div><h3>कस्टमायझेशन</h3><p>तुमच्या गरजेनुसार मॉड्युल्स, फीचर्स आणि सेटअप.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="about" class="reveal">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">About Us</span>
+        <h2>तुमची गरज, आमचे डिजिटल समाधान</h2>
+        <p>MahaDigiWeb Solution मध्ये आम्ही केवळ सॉफ्टवेअर तयार करत नाही, तर तुमच्या दैनंदिन कामकाजातील प्रक्रिया अधिक सोप्या आणि कार्यक्षम करण्यासाठी तंत्रज्ञानाचा उपयोग करतो.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="banner">
+    <div class="wrap banner-inner">
+      <div>
+        <h2>तुमच्या कल्पनेला द्या डिजिटल स्वरूप!</h2>
+        <p>नवीन सॉफ्टवेअर किंवा कस्टम सोल्यूशनसाठी आजच चर्चा करा.</p>
+      </div>
+      <a class="btn-dark" href="https://mahadigiweb.vercel.app/" target="_blank">वेबसाईटला भेट द्या ↗</a>
+    </div>
+  </div>
+
+  <section id="contact" class="reveal">
+    <div class="wrap contact-grid">
+      <div>
+        <span class="kicker" style="color:#ffb347">Get In Touch</span>
+        <h2 style="font-size:36px; margin:10px 0 14px;">चला, तुमचा व्यवसाय डिजिटल करूया.</h2>
+        <p style="color:#cbd5e1;">तुमच्या संस्था किंवा व्यवसायासाठी योग्य सॉफ्टवेअर सोल्यूशन जाणून घेण्यासाठी आमच्याशी संपर्क साधा.</p>
+      </div>
+      <div class="contact-card">
+        <div class="c-row"><span>🌐</span><div><small>वेबसाईट</small><strong>mahadigiweb.vercel.app</strong></div></div>
+        <div class="c-row"><span>📞</span><div><small>संपर्क क्रमांक १</small><strong>8530978413</strong></div></div>
+        <div class="c-row"><span>📞</span><div><small>संपर्क क्रमांक २</small><strong>9011133698</strong></div></div>
+        <div class="c-row"><span>📞</span><div><small>संपर्क क्रमांक ३</small><strong>9309866701</strong></div></div>
+        <div class="c-row"><span>📢</span><div><small>WhatsApp चॅनल</small><strong><a href="https://whatsapp.com/channel/0029Vb9RWv10wajn7krllT1k" target="_blank" style="color:var(--cyan);">चॅनल फॉलो करा ↗</a></strong></div></div>
+        <a class="btn" style="width:100%; margin-top:18px;" href="https://wa.me/918530978413?text=नमस्कार%2C%20मला%20MahaDigiWeb%20Solution%20च्या%20सेवांबद्दल%20माहिती%20हवी%20आहे." target="_blank">WhatsApp वर संपर्क करा ↗</a>
+        <a class="btn btn-ghost" style="width:100%; margin-top:10px;" href="https://whatsapp.com/channel/0029Vb9RWv10wajn7krllT1k" target="_blank">WhatsApp चॅनल जॉईन करा ↗</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">© 2026 MahaDigiWeb Solution. All Rights Reserved. <span style="color:#ffb347">| Next-Gen 3D Software Experience</span></div>
+</footer>
+
+<script>
+// 1. Scroll progress beam
+const beam = document.getElementById('scrollBeam');
+window.addEventListener('scroll', () => {
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  beam.style.width = max > 0 ? `${(window.scrollY / max) * 100}%` : '0%';
+}, { passive: true });
+
+// 2. Next-Gen 3D Wireframe Icosahedron + Particle Mesh Canvas
+const canvas = document.getElementById('nextgen-canvas');
+const ctx = canvas.getContext('2d');
+let w, h, mouseX = 0, mouseY = 0, angle = 0;
+let nodes = [];
+
+const phi = (1 + Math.sqrt(5)) / 2;
+const icoVertices = [
+  [-1,phi,0],[1,phi,0],[-1,-phi,0],[1,-phi,0],
+  [0,-1,phi],[0,1,phi],[0,-1,-phi],[0,1,-phi],
+  [phi,0,-1],[phi,0,1],[-phi,0,-1],[-phi,0,1]
+];
+
+function resize() {
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+  const n = Math.min(70, Math.floor((w * h) / 18000));
+  nodes = Array.from({ length: n }, () => ({
+    x: Math.random() * w,
+    y: Math.random() * h,
+    vx: (Math.random() - 0.5) * 0.5,
+    vy: (Math.random() - 0.5) * 0.5
+  }));
+}
+
+window.addEventListener('pointermove', (e) => {
+  mouseX = (e.clientX / w - 0.5) * 2;
+  mouseY = (e.clientY / h - 0.5) * 2;
+});
+window.addEventListener('resize', resize);
+resize();
+
+function project3D(v, rotX, rotY, scale, cx, cy) {
+  let [x, y, z] = v;
+  let x1 = x * Math.cos(rotY) - z * Math.sin(rotY);
+  let z1 = x * Math.sin(rotY) + z * Math.cos(rotY);
+  let y2 = y * Math.cos(rotX) - z1 * Math.sin(rotX);
+  let z2 = y * Math.sin(rotX) + z1 * Math.cos(rotX);
+  const fov = 4.2 / (4.2 + z2);
+  return [cx + x1 * scale * fov, cy + y2 * scale * fov];
+}
+
+function render() {
+  ctx.clearRect(0, 0, w, h);
+  angle += 0.008;
+
+  // Constellation mesh
+  for (let i = 0; i < nodes.length; i++) {
+    const a = nodes[i];
+    a.x += a.vx; a.y += a.vy;
+    if (a.x < 0 || a.x > w) a.vx *= -1;
+    if (a.y < 0 || a.y > h) a.vy *= -1;
+    ctx.fillStyle = 'rgba(0, 240, 255, 0.55)';
+    ctx.fillRect(a.x - 1, a.y - 1, 2.2, 2.2);
+    for (let j = i + 1; j < nodes.length; j++) {
+      const b = nodes[j];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d < 120) {
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.14 * (1 - d / 120)})`;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+    }
+  }
+
+  // Rotating 3D Icosahedron hologram
+  const cx = w * 0.78 + mouseX * 26;
+  const cy = h * 0.42 + mouseY * 22;
+  const scale = Math.min(w, h) * 0.14;
+  const pts = icoVertices.map(v => project3D(v, angle * 0.7 + mouseY * 0.5, angle + mouseX * 0.6, scale, cx, cy));
+
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.24)';
+  ctx.lineWidth = 1.1;
+  for (let i = 0; i < pts.length; i++) {
+    for (let j = i + 1; j < pts.length; j++) {
+      const dist3d = Math.hypot(
+        icoVertices[i][0] - icoVertices[j][0],
+        icoVertices[i][1] - icoVertices[j][1],
+        icoVertices[i][2] - icoVertices[j][2]
+      );
+      if (dist3d < 2.1) {
+        ctx.beginPath();
+        ctx.moveTo(pts[i][0], pts[i][1]);
+        ctx.lineTo(pts[j][0], pts[j][1]);
+        ctx.stroke();
+      }
+    }
+  }
+
+  requestAnimationFrame(render);
+}
+render();
+
+// 3. Magnetic 3D tilt + spotlight on cards
+const deck = document.getElementById('holoDeck');
+if (deck && window.matchMedia('(hover: hover)').matches) {
+  deck.addEventListener('pointermove', (e) => {
+    const r = deck.getBoundingClientRect();
+    const rx = ((e.clientY - r.top) / r.height - 0.5) * -18;
+    const ry = ((e.clientX - r.left) / r.width - 0.5) * 22;
+    deck.style.transform = `perspective(1200px) rotateX(${rx}deg) rotateY(${ry}deg) translateZ(12px)`;
+  });
+  deck.addEventListener('pointerleave', () => { deck.style.transform = 'none'; });
+}
+
+document.querySelectorAll('.card-holo').forEach(card => {
+  card.addEventListener('pointermove', (e) => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`);
+    card.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`);
+    const rx = ((e.clientY - r.top) / r.height - 0.5) * -9;
+    const ry = ((e.clientX - r.left) / r.width - 0.5) * 11;
+    card.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-5px)`;
+  });
+  card.addEventListener('pointerleave', () => { card.style.transform = 'none'; });
+});
+
+// 4. IntersectionObserver 3D scroll reveals
+const io = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+      io.unobserve(entry.target);
+    }
+  });
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+</script>
+</body>
+</html>

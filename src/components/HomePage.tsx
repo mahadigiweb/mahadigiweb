@@ -310,6 +310,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <span className="text-slate-400" aria-hidden="true">|</span>
                 <button
                   type="button"
+                  onClick={() => onSwitchView('contact')}
+                  className="text-xs font-bold text-[#0F294A] hover:text-[#1E74C5] hover:underline cursor-pointer"
+                >
+                  {isMr ? 'संपर्क पेज पहा →' : 'Contact Page →'}
+                </button>
+                <span className="text-slate-400" aria-hidden="true">|</span>
+                <button
+                  type="button"
                   onClick={() => onSwitchView('sales-login')}
                   className="text-xs font-bold text-[#1E74C5] hover:underline cursor-pointer"
                 >
@@ -373,6 +381,14 @@ export const HomePage: React.FC<HomePageProps> = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onSwitchView('contact')}
+              className="min-h-[42px] px-4 py-2.5 bg-[#F26A1B] hover:bg-[#d95b12] text-white text-xs sm:text-sm font-semibold rounded-xl inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <i className="fa-solid fa-phone-volume" />
+              <span>{isMr ? 'संपर्क पेज पहा व शेअर करा' : 'View & Share Contact Page'}</span>
+            </button>
             <a
               href={buildPortalWhatsAppShareUrl(
                 brandTitle,

@@ -16,6 +16,7 @@ import {
   TASK_TYPE_EN,
   VisitorStats,
   WorkLogEntry,
+  buildNextGen3DWhatsAppShareUrl,
   buildPortalWhatsAppShareUrl,
   extractGoogleDriveFileInfo,
   formatWhatsAppHref,
@@ -1911,6 +1912,65 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       <i className="fa-solid fa-copy" />
                       <span>{isMr ? 'जाहिरात पोस्ट कॉपी करा' : 'Copy Promo Post & Link'}</span>
                     </button>
+                  </div>
+
+                  {/* Independent Next-Gen 3D Showcase Share Controls */}
+                  <div className="bg-[#0F172A] text-white rounded-xl p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold text-cyan-300">
+                          {isMr
+                            ? 'स्वतंत्र संपर्क (Contact) पेज शेअर करा'
+                            : 'Share Standalone Contact Page'}
+                        </p>
+                        <p className="text-[11px] text-slate-300">
+                          {isMr
+                            ? 'ही लिंक स्वतंत्र संपर्क पेज म्हणून थेट WhatsApp वर पाठवता येते.'
+                            : 'Share the Contact page independently via WhatsApp or direct URL.'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onSwitchView('contact')}
+                        className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold rounded-lg cursor-pointer whitespace-nowrap"
+                      >
+                        {isMr ? 'संपर्क पेज पहा →' : 'Open Contact Page →'}
+                      </button>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-2">
+                      <a
+                        href={buildNextGen3DWhatsAppShareUrl(
+                          isMr ? brand.titleMr : brand.titleEn,
+                          typeof window !== 'undefined'
+                            ? `${window.location.origin}/?view=contact`
+                            : '/?view=contact',
+                          lang
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[38px] px-3 py-2 bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <i className="fa-brands fa-whatsapp text-sm" />
+                        <span>{isMr ? 'संपर्क पेज WhatsApp शेअर' : 'Share Contact on WhatsApp'}</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof window === 'undefined' || !navigator.clipboard) return;
+                          const url = `${window.location.origin}/?view=contact`;
+                          void navigator.clipboard.writeText(url);
+                          showBanner(
+                            isMr
+                              ? 'संपर्क पेजची स्वतंत्र लिंक कॉपी झाली!'
+                              : 'Contact independent page URL copied!'
+                          );
+                        }}
+                        className="min-h-[38px] px-3 py-2 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <i className="fa-solid fa-link" />
+                        <span>{isMr ? 'संपर्क पेज लिंक कॉपी करा' : 'Copy Contact Page Link'}</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3.5 space-y-2 text-xs text-[#0F294A]">
